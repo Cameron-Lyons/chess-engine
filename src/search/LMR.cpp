@@ -2,4 +2,4 @@
 
 namespace LMREnhanced {
 ReductionTable reductionTable;
-} // namespace LMREnhanced
+}

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <exception>
 #include <format>
 #include <iostream>
 #include <string>
@@ -62,86 +63,95 @@ void printJsonReport(const std::vector<BenchRow>& rows, int rounds, int depthLim
 }
 } // namespace
 
-int main(int argc, char** argv) { // NOLINT(bugprone-exception-escape)
-    const std::vector<std::string> args(argv + 1, argv + argc);
-    const int depthLimit = BenchmarkArgs::parsePositiveIntArg(args, "--depth", kDefaultDepthLimit);
-    const int timeMs = BenchmarkArgs::parsePositiveIntArg(args, "--time_ms", kDefaultTimeMs);
-    const int rounds = BenchmarkArgs::parsePositiveIntArg(args, "--rounds", kDefaultRounds);
-    const int multiPV =
-        std::max(2, BenchmarkArgs::parsePositiveIntArg(args, "--multipv", kDefaultMultiPV));
-    std::vector<int> threadCandidates =
-        BenchmarkArgs::parsePositiveIntListArg(args, "--thread_candidates");
-    if (threadCandidates.empty()) {
-        threadCandidates = {1, 2, 4, 8};
-    }
-    const int hardwareThreads = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
-    const BenchmarkSuite::OutputFormat format = BenchmarkSuite::parseOutputFormat(args);
-    const std::vector<BenchmarkSuite::PositionCase> positions =
-        BenchmarkSuite::selectPositions(args);
+int main(int argc, char** argv) {
+    try {
+        const std::vector<std::string> args(argv + 1, argv + argc);
+        const int depthLimit =
+            BenchmarkArgs::parsePositiveIntArg(args, "--depth", kDefaultDepthLimit);
+        const int timeMs = BenchmarkArgs::parsePositiveIntArg(args, "--time_ms", kDefaultTimeMs);
+        const int rounds = BenchmarkArgs::parsePositiveIntArg(args, "--rounds", kDefaultRounds);
+        const int multiPV =
+            std::max(2, BenchmarkArgs::parsePositiveIntArg(args, "--multipv", kDefaultMultiPV));
+        std::vector<int> threadCandidates =
+            BenchmarkArgs::parsePositiveIntListArg(args, "--thread_candidates");
+        if (threadCandidates.empty()) {
+            threadCandidates = {1, 2, 4, 8};
+        }
+        const int hardwareThreads =
+            std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+        const BenchmarkSuite::OutputFormat format = BenchmarkSuite::parseOutputFormat(args);
+        const std::vector<BenchmarkSuite::PositionCase> positions =
+            BenchmarkSuite::selectPositions(args);
 
-    if (positions.empty()) {
-        std::cerr << "No benchmark positions matched the requested filters.\n";
+        if (positions.empty()) {
+            std::cerr << "No benchmark positions matched the requested filters.\n";
+            return 1;
+        }
+
+        std::vector<BenchRow> rows;
+        rows.reserve(threadCandidates.size());
+
+        {
+            BenchmarkSuite::ScopedStdoutSilencer silencer(format ==
+                                                          BenchmarkSuite::OutputFormat::JSON);
+            BenchmarkSuite::initializeEngineState();
+
+            for (int candidateThreads : threadCandidates) {
+                if (candidateThreads > hardwareThreads) {
+                    continue;
+                }
+
+                SearchConfig config;
+                config.maxDepth = depthLimit;
+                config.timeLimitMs = timeMs;
+                config.multiPV = multiPV;
+                config.optimalTimeMs = timeMs;
+                config.maxTimeMs = timeMs;
+
+                SearchContext searchContext;
+                searchContext.threads = candidateThreads;
+
+                BenchRow row;
+                row.id = std::format("threads:{}", candidateThreads);
+                row.threads = candidateThreads;
+                for (int round = 0; round < rounds; ++round) {
+                    for (const auto& position : positions) {
+                        Board board;
+                        board.InitializeFromFEN(position.fen);
+
+                        const auto start = std::chrono::steady_clock::now();
+                        const SearchResult result =
+                            iterativeDeepeningParallel(board, config, searchContext);
+                        const auto elapsedMs =
+                            std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now() - start)
+                                .count();
+                        row.nodes += result.nodes;
+                        row.elapsedMs += elapsedMs;
+                    }
+                }
+                row.nps = (row.nodes * 1000LL) / std::max(1LL, row.elapsedMs);
+                rows.push_back(row);
+            }
+        }
+
+        const auto baseIt = std::find_if(rows.begin(), rows.end(),
+                                         [](const BenchRow& row) { return row.threads == 1; });
+        const long long baseNps = (baseIt != rows.end()) ? baseIt->nps : 0LL;
+        for (auto& row : rows) {
+            row.speedupVsOne =
+                (baseNps > 0) ? static_cast<double>(row.nps) / static_cast<double>(baseNps) : 0.0;
+        }
+
+        if (format == BenchmarkSuite::OutputFormat::JSON) {
+            printJsonReport(rows, rounds, depthLimit, timeMs, multiPV);
+        } else {
+            printTextReport(rows, rounds, depthLimit, timeMs, multiPV);
+        }
+
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "Fatal error: " << e.what() << '\n';
         return 1;
     }
-
-    std::vector<BenchRow> rows;
-    rows.reserve(threadCandidates.size());
-
-    {
-        BenchmarkSuite::ScopedStdoutSilencer silencer(format == BenchmarkSuite::OutputFormat::JSON);
-        BenchmarkSuite::initializeEngineState();
-
-        for (int candidateThreads : threadCandidates) {
-            if (candidateThreads > hardwareThreads) {
-                continue;
-            }
-
-            SearchConfig config;
-            config.maxDepth = depthLimit;
-            config.timeLimitMs = timeMs;
-            config.multiPV = multiPV;
-            config.optimalTimeMs = timeMs;
-            config.maxTimeMs = timeMs;
-
-            SearchContext searchContext;
-            searchContext.threads = candidateThreads;
-
-            BenchRow row;
-            row.id = std::format("threads:{}", candidateThreads);
-            row.threads = candidateThreads;
-            for (int round = 0; round < rounds; ++round) {
-                for (const auto& position : positions) {
-                    Board board;
-                    board.InitializeFromFEN(position.fen);
-
-                    const auto start = std::chrono::steady_clock::now();
-                    const SearchResult result =
-                        iterativeDeepeningParallel(board, config, searchContext);
-                    const auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                               std::chrono::steady_clock::now() - start)
-                                               .count();
-                    row.nodes += result.nodes;
-                    row.elapsedMs += elapsedMs;
-                }
-            }
-            row.nps = (row.nodes * 1000LL) / std::max(1LL, row.elapsedMs);
-            rows.push_back(row);
-        }
-    }
-
-    const auto baseIt = std::find_if(rows.begin(), rows.end(),
-                                     [](const BenchRow& row) { return row.threads == 1; });
-    const long long baseNps = (baseIt != rows.end()) ? baseIt->nps : 0LL;
-    for (auto& row : rows) {
-        row.speedupVsOne =
-            (baseNps > 0) ? static_cast<double>(row.nps) / static_cast<double>(baseNps) : 0.0;
-    }
-
-    if (format == BenchmarkSuite::OutputFormat::JSON) {
-        printJsonReport(rows, rounds, depthLimit, timeMs, multiPV);
-    } else {
-        printTextReport(rows, rounds, depthLimit, timeMs, multiPV);
-    }
-
-    return 0;
 }

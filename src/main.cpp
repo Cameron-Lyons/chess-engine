@@ -577,12 +577,12 @@ int main(int argc, char* argv[]) {
                 const int fromSquare = parsed->srcCol + (parsed->srcRow * BOARD_SIZE);
                 const int toSquare = parsed->destCol + (parsed->destRow * BOARD_SIZE);
                 if (gameEngine.applyMove(fromSquare, toSquare, promotionPiece).has_value()) {
-                    std::cout << "✓ Move played successfully!\n";
+                    std::cout << "Move played.\n";
                 } else {
-                    std::cout << "❌ Invalid move. Try again.\n";
+                    std::cout << "Invalid move. Try again.\n";
                 }
             } else {
-                std::cout << "❌ Could not parse move. Use algebraic notation (e.g., e4, Nf3, O-O, "
+                std::cout << "Could not parse move. Use algebraic notation (e.g., e4, Nf3, O-O, "
                              "e8=Q).\n";
             }
 

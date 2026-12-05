@@ -1,7 +1,5 @@
 #pragma once
 
-// Canonical piece material values. EvaluationParams in EvaluationTuning.h re-exports
-// these for tuning; search and board code should use MaterialValues or EvaluationParams.
 namespace MaterialValues {
 inline constexpr int kPawnValue = 100;
 inline constexpr int kKnightValue = 320;

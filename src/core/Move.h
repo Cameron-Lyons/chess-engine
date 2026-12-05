@@ -6,7 +6,7 @@
 
 namespace chess {
 inline constexpr int kInvalidSquare = -1;
-} // namespace chess
+}
 
 struct SquareIndex {
     int value = chess::kInvalidSquare;

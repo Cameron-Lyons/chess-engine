@@ -16,9 +16,13 @@ done
 
 echo "Generating compile_commands.json"
 if [[ -n "${REFRESH_COMPILE_COMMANDS_BAZEL_ARGS:-}" ]]; then
-    # shellcheck disable=SC2206
-    refresh_bazel_args=($REFRESH_COMPILE_COMMANDS_BAZEL_ARGS)
-    "$BAZEL" run //:refresh_compile_commands -- "${refresh_bazel_args[@]}"
+    refresh_bazel_args=()
+    read -r -a refresh_bazel_args <<< "$REFRESH_COMPILE_COMMANDS_BAZEL_ARGS" || true
+    if [[ "${#refresh_bazel_args[@]}" -gt 0 ]]; then
+        "$BAZEL" run //:refresh_compile_commands -- "${refresh_bazel_args[@]}"
+    else
+        "$BAZEL" run //:refresh_compile_commands
+    fi
 else
     "$BAZEL" run //:refresh_compile_commands
 fi

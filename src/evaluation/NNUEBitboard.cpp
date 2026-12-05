@@ -133,7 +133,8 @@ int32_t dotProductScalar(const int8_t* input, const int8_t* weights, int size) {
     for (; i < size; ++i) {
         const auto activation =
             static_cast<int32_t>(static_cast<uint8_t>(input[static_cast<std::ptrdiff_t>(i)]));
-        const auto weight = static_cast<int32_t>(weights[static_cast<std::ptrdiff_t>(i)]); // NOLINT
+        const auto weight = static_cast<int32_t>(
+            weights[static_cast<std::ptrdiff_t>(i)]); // NOLINT(bugprone-signed-char-misuse)
         sum += activation * weight;
     }
     return sum;
@@ -431,7 +432,7 @@ void LinearLayer::loadWeights(const int8_t* w, const int32_t* b) {
     std::copy(b, b + biases.size(), biases.begin());
 
     // vdotq_s32 uses signed-signed products; inputs are unsigned activations in [0, 255].
-    // Convert u8 -> s8 by subtracting 128 and compensate with this per-row constant:
+    // Convert u8 to s8 by subtracting 128 and compensate with this per-row constant:
     // sum(u*w) = sum((u-128)*w) + 128*sum(w).
     for (int i = NO_INDEX; i < outputSize; ++i) {
         const auto rowOffset = static_cast<std::size_t>(i) * static_cast<std::size_t>(inputSize);

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <exception>
 #include <format>
 #include <iostream>
 #include <string>
@@ -102,71 +103,78 @@ void printJsonReport(const std::vector<SearchRow>& rows, int rounds, int depthLi
 }
 } // namespace
 
-int main(int argc, char** argv) { // NOLINT(bugprone-exception-escape)
-    const std::vector<std::string> args(argv + 1, argv + argc);
-    const int depthLimit = BenchmarkArgs::parsePositiveIntArg(args, "--depth", kDefaultDepthLimit);
-    const int timeMs = BenchmarkArgs::parsePositiveIntArg(args, "--time_ms", kDefaultTimeMs);
-    const int threads = BenchmarkArgs::parsePositiveIntArg(args, "--threads", kDefaultThreads);
-    const int rounds = BenchmarkArgs::parsePositiveIntArg(args, "--rounds", kDefaultRounds);
-    const BenchmarkSuite::OutputFormat format = BenchmarkSuite::parseOutputFormat(args);
-    const std::vector<BenchmarkSuite::PositionCase> positions =
-        BenchmarkSuite::selectPositions(args);
+int main(int argc, char** argv) {
+    try {
+        const std::vector<std::string> args(argv + 1, argv + argc);
+        const int depthLimit =
+            BenchmarkArgs::parsePositiveIntArg(args, "--depth", kDefaultDepthLimit);
+        const int timeMs = BenchmarkArgs::parsePositiveIntArg(args, "--time_ms", kDefaultTimeMs);
+        const int threads = BenchmarkArgs::parsePositiveIntArg(args, "--threads", kDefaultThreads);
+        const int rounds = BenchmarkArgs::parsePositiveIntArg(args, "--rounds", kDefaultRounds);
+        const BenchmarkSuite::OutputFormat format = BenchmarkSuite::parseOutputFormat(args);
+        const std::vector<BenchmarkSuite::PositionCase> positions =
+            BenchmarkSuite::selectPositions(args);
 
-    if (positions.empty()) {
-        std::cerr << "No benchmark positions matched the requested filters.\n";
-        return 1;
-    }
+        if (positions.empty()) {
+            std::cerr << "No benchmark positions matched the requested filters.\n";
+            return 1;
+        }
 
-    std::vector<SearchRow> rows;
-    rows.reserve(static_cast<std::size_t>(rounds) * positions.size());
+        std::vector<SearchRow> rows;
+        rows.reserve(static_cast<std::size_t>(rounds) * positions.size());
 
-    {
-        BenchmarkSuite::ScopedStdoutSilencer silencer(format == BenchmarkSuite::OutputFormat::JSON);
-        BenchmarkSuite::initializeEngineState();
+        {
+            BenchmarkSuite::ScopedStdoutSilencer silencer(format ==
+                                                          BenchmarkSuite::OutputFormat::JSON);
+            BenchmarkSuite::initializeEngineState();
 
-        SearchConfig config;
-        config.maxDepth = depthLimit;
-        config.timeLimitMs = timeMs;
-        config.optimalTimeMs = timeMs;
-        config.maxTimeMs = timeMs;
+            SearchConfig config;
+            config.maxDepth = depthLimit;
+            config.timeLimitMs = timeMs;
+            config.optimalTimeMs = timeMs;
+            config.maxTimeMs = timeMs;
 
-        SearchContext searchContext;
-        searchContext.threads = threads;
+            SearchContext searchContext;
+            searchContext.threads = threads;
 
-        for (int round = 1; round <= rounds; ++round) {
-            for (const auto& position : positions) {
-                Board board;
-                board.InitializeFromFEN(position.fen);
+            for (int round = 1; round <= rounds; ++round) {
+                for (const auto& position : positions) {
+                    Board board;
+                    board.InitializeFromFEN(position.fen);
 
-                const auto start = std::chrono::steady_clock::now();
-                const SearchResult result =
-                    iterativeDeepeningParallel(board, config, searchContext);
-                const auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                           std::chrono::steady_clock::now() - start)
-                                           .count();
+                    const auto start = std::chrono::steady_clock::now();
+                    const SearchResult result =
+                        iterativeDeepeningParallel(board, config, searchContext);
+                    const auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                               std::chrono::steady_clock::now() - start)
+                                               .count();
 
-                SearchRow row;
-                row.id = std::format("round{}:{}", round, position.id);
-                row.positionName = position.name;
-                row.fen = position.fen;
-                row.tags = position.tags;
-                row.round = round;
-                row.depthReached = result.depth;
-                row.score = result.score;
-                row.nodes = result.nodes;
-                row.elapsedMs = elapsedMs;
-                row.nps = (result.nodes * 1000LL) / std::max(1LL, elapsedMs);
-                row.bestMove = result.bestMove;
-                rows.push_back(row);
+                    SearchRow row;
+                    row.id = std::format("round{}:{}", round, position.id);
+                    row.positionName = position.name;
+                    row.fen = position.fen;
+                    row.tags = position.tags;
+                    row.round = round;
+                    row.depthReached = result.depth;
+                    row.score = result.score;
+                    row.nodes = result.nodes;
+                    row.elapsedMs = elapsedMs;
+                    row.nps = (result.nodes * 1000LL) / std::max(1LL, elapsedMs);
+                    row.bestMove = result.bestMove;
+                    rows.push_back(row);
+                }
             }
         }
-    }
 
-    if (format == BenchmarkSuite::OutputFormat::JSON) {
-        printJsonReport(rows, rounds, depthLimit, timeMs, threads);
-    } else {
-        printTextReport(rows, rounds, depthLimit, timeMs, threads);
-    }
+        if (format == BenchmarkSuite::OutputFormat::JSON) {
+            printJsonReport(rows, rounds, depthLimit, timeMs, threads);
+        } else {
+            printTextReport(rows, rounds, depthLimit, timeMs, threads);
+        }
 
-    return 0;
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "Fatal error: " << e.what() << '\n';
+        return 1;
+    }
 }

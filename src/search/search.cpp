@@ -910,6 +910,6 @@ int SearchInternal::EnhancedMoveOrdering::getPositionalScore(const Board& board,
     int toSquareAdjusted = (piece.PieceColor == ChessPieceColor::WHITE)
                                ? toSquare
                                : (kBoardSquareCount - kOne) - toSquare;
-    return getPieceSquareValue(piece.PieceType, toSquareAdjusted, piece.PieceColor) /
+    return getWhiteOrientedPieceSquareValue(piece.PieceType, toSquareAdjusted, piece.PieceColor) /
            kPositionalScoreDivisor;
 }

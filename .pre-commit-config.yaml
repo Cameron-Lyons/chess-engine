@@ -1,6 +1,3 @@
-# Install: pip install pre-commit && pre-commit install
-# Run manually: pre-commit run --all-files
-
 repos:
   - repo: local
     hooks:

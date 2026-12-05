@@ -109,6 +109,18 @@ TEST(UCI, ReportsUnknownCommand) {
     EXPECT_NE(output.find("info string Unknown command: notacommand"), std::string::npos);
 }
 
+TEST(UCI, TogglesDebugMode) {
+    UCIEngine engine;
+    UciOutputCapture capture;
+
+    engine.processCommand("debug on");
+    EXPECT_TRUE(capture.str().contains("info string Debug mode: enabled"));
+
+    capture.clear();
+    engine.processCommand("debug off");
+    EXPECT_TRUE(capture.str().contains("info string Debug mode: disabled"));
+}
+
 TEST(UCI, ConvertsMovesToAndFromUciNotation) {
     const Move move{12, 28};
     EXPECT_EQ(UCINotation::moveToUCI(move), "e2e4");

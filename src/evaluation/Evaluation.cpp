@@ -33,7 +33,8 @@ constexpr auto KING_MG = KING_TABLE;
 
 } // namespace PieceSquareTables
 
-int getPieceSquareValue(ChessPieceType pieceType, int position, ChessPieceColor color) {
+int getWhiteOrientedPieceSquareValue(ChessPieceType pieceType, int position,
+                                     ChessPieceColor color) {
 
     if (position < 0 || position >= NUM_SQUARES) {
         return 0;

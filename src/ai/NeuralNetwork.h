@@ -3,6 +3,7 @@
 #include "../core/ChessBoard.h"
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <random>
 #include <string>
@@ -15,6 +16,7 @@ public:
         int hiddenSize{256};
         int outputSize{1};
         float learningRate{0.001F};
+        std::uint32_t randomSeed{42};
         std::string modelPath{"models/chess_nn.bin"};
         NetworkConfig() = default;
     };

@@ -8,12 +8,10 @@
 #include <vector>
 
 struct PositionAnalysis {
-    // Material balance
     int materialBalance;
     int whiteMaterial;
     int blackMaterial;
 
-    // Piece counts
     int whitePieces;
     int blackPieces;
     int whitePawns;
@@ -27,35 +25,29 @@ struct PositionAnalysis {
     int whiteQueens;
     int blackQueens;
 
-    // Positional factors
     int centerControl;
     int mobility;
     int kingSafety;
     int pawnStructure;
     int pieceActivity;
 
-    // Tactical factors
     int hangingPieces;
     int pins;
     int forks;
     int discoveredAttacks;
 
-    // Game phase
     enum GamePhase : std::uint8_t { OPENING, MIDDLEGAME, ENDGAME } gamePhase;
 
-    // Evaluation breakdown
     int staticEvaluation;
     int materialScore;
     int positionalScore;
     int tacticalScore;
     int endgameScore;
 
-    // Threats and opportunities
     std::vector<std::string> threats;
     std::vector<std::string> opportunities;
     std::vector<std::string> weaknesses;
 
-    // Move quality indicators
     int bestMoveScore;
     int secondBestMoveScore;
     int moveQualityGap;

@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <exception>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -98,45 +99,51 @@ void printJsonReport(const std::vector<MicroRow>& rows, int iterations, std::siz
 }
 } // namespace
 
-int main(int argc, char** argv) { // NOLINT(bugprone-exception-escape)
-    const std::vector<std::string> args(argv + 1, argv + argc);
-    const int iterations =
-        BenchmarkArgs::parsePositiveIntArg(args, "--iterations", kDefaultIterations);
-    const BenchmarkSuite::OutputFormat format = BenchmarkSuite::parseOutputFormat(args);
-    const std::vector<BenchmarkSuite::PositionCase> positions =
-        BenchmarkSuite::selectPositions(args);
+int main(int argc, char** argv) {
+    try {
+        const std::vector<std::string> args(argv + 1, argv + argc);
+        const int iterations =
+            BenchmarkArgs::parsePositiveIntArg(args, "--iterations", kDefaultIterations);
+        const BenchmarkSuite::OutputFormat format = BenchmarkSuite::parseOutputFormat(args);
+        const std::vector<BenchmarkSuite::PositionCase> positions =
+            BenchmarkSuite::selectPositions(args);
 
-    if (positions.empty()) {
-        std::cerr << "No benchmark positions matched the requested filters.\n";
-        return 1;
-    }
-
-    std::vector<Board> boards;
-    std::vector<MicroRow> rows;
-
-    {
-        BenchmarkSuite::ScopedStdoutSilencer silencer(format == BenchmarkSuite::OutputFormat::JSON);
-        BenchmarkSuite::initializeEngineState();
-
-        boards.reserve(positions.size());
-        for (const auto& position : positions) {
-            Board board;
-            board.InitializeFromFEN(position.fen);
-            boards.push_back(board);
+        if (positions.empty()) {
+            std::cerr << "No benchmark positions matched the requested filters.\n";
+            return 1;
         }
 
-        rows = {
-            {"nullMovePruning", benchNullMovePruning(boards, iterations)},
-            {"getGamePhase", benchGamePhase(boards, iterations)},
-            {"bookKeyPath", benchBookKeyPath(boards, iterations)},
-        };
-    }
+        std::vector<Board> boards;
+        std::vector<MicroRow> rows;
 
-    if (format == BenchmarkSuite::OutputFormat::JSON) {
-        printJsonReport(rows, iterations, positions.size());
-    } else {
-        printTextReport(rows, iterations, positions.size());
-    }
+        {
+            BenchmarkSuite::ScopedStdoutSilencer silencer(format ==
+                                                          BenchmarkSuite::OutputFormat::JSON);
+            BenchmarkSuite::initializeEngineState();
 
-    return 0;
+            boards.reserve(positions.size());
+            for (const auto& position : positions) {
+                Board board;
+                board.InitializeFromFEN(position.fen);
+                boards.push_back(board);
+            }
+
+            rows = {
+                {"nullMovePruning", benchNullMovePruning(boards, iterations)},
+                {"getGamePhase", benchGamePhase(boards, iterations)},
+                {"bookKeyPath", benchBookKeyPath(boards, iterations)},
+            };
+        }
+
+        if (format == BenchmarkSuite::OutputFormat::JSON) {
+            printJsonReport(rows, iterations, positions.size());
+        } else {
+            printTextReport(rows, iterations, positions.size());
+        }
+
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "Fatal error: " << e.what() << '\n';
+        return 1;
+    }
 }
