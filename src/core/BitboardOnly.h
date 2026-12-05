@@ -1,9 +1,5 @@
 #pragma once
 
-// Lightweight bitboard view used by NNUEBitboard feature extraction.
-// Piece placement is synced from the canonical Board via fromBoard(); this type
-// does not parse FEN or apply moves on its own.
-
 #include "Bitboard.h"
 #include "ChessPiece.h"
 

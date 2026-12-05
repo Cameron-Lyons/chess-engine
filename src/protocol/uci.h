@@ -46,7 +46,7 @@ public:
     void handleStop(std::string_view args = {});
     void handlePonderHit(std::string_view args = {});
     void handleQuit(std::string_view args = {});
-    void handleDebug(std::string_view command) const;
+    void handleDebug(std::string_view command = {});
     void handleRegister(std::string_view command);
     void handleInfo(std::string_view command);
     void handleBookStats(std::string_view args = {});

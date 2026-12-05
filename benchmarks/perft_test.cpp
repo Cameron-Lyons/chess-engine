@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <format>
 #include <iostream>
 #include <string>
@@ -103,47 +104,54 @@ void printJsonReport(const std::vector<PerftRow>& rows, int maxDepth) {
 }
 } // namespace
 
-int main(int argc, char** argv) { // NOLINT(bugprone-exception-escape)
-    const std::vector<std::string> args(argv + 1, argv + argc);
-    const int maxDepth = BenchmarkArgs::parsePositiveIntArg(args, "--depth", kDefaultDepthLimit);
-    const BenchmarkSuite::OutputFormat format = BenchmarkSuite::parseOutputFormat(args);
-    const std::vector<BenchmarkSuite::PositionCase> positions =
-        BenchmarkSuite::selectPositions(args);
+int main(int argc, char** argv) {
+    try {
+        const std::vector<std::string> args(argv + 1, argv + argc);
+        const int maxDepth =
+            BenchmarkArgs::parsePositiveIntArg(args, "--depth", kDefaultDepthLimit);
+        const BenchmarkSuite::OutputFormat format = BenchmarkSuite::parseOutputFormat(args);
+        const std::vector<BenchmarkSuite::PositionCase> positions =
+            BenchmarkSuite::selectPositions(args);
 
-    if (positions.empty()) {
-        std::cerr << "No benchmark positions matched the requested filters.\n";
-        return 1;
-    }
+        if (positions.empty()) {
+            std::cerr << "No benchmark positions matched the requested filters.\n";
+            return 1;
+        }
 
-    std::vector<PerftRow> rows;
-    rows.reserve(positions.size() * static_cast<std::size_t>(maxDepth));
+        std::vector<PerftRow> rows;
+        rows.reserve(positions.size() * static_cast<std::size_t>(maxDepth));
 
-    {
-        BenchmarkSuite::ScopedStdoutSilencer silencer(format == BenchmarkSuite::OutputFormat::JSON);
-        BenchmarkSuite::initializeEngineState();
+        {
+            BenchmarkSuite::ScopedStdoutSilencer silencer(format ==
+                                                          BenchmarkSuite::OutputFormat::JSON);
+            BenchmarkSuite::initializeEngineState();
 
-        for (const auto& position : positions) {
-            for (int depth = 1; depth <= maxDepth; ++depth) {
-                Board board;
-                board.InitializeFromFEN(position.fen);
-                const auto start = std::chrono::steady_clock::now();
-                const std::uint64_t nodes = perft(board, board.turn, depth);
-                const auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                           std::chrono::steady_clock::now() - start)
-                                           .count();
-                const double elapsedSeconds =
-                    std::max(0.001, static_cast<double>(elapsedMs) / 1000.0);
-                rows.push_back({std::format("{}:d{}", position.id, depth), position.name, depth,
-                                nodes, elapsedMs, static_cast<double>(nodes) / elapsedSeconds});
+            for (const auto& position : positions) {
+                for (int depth = 1; depth <= maxDepth; ++depth) {
+                    Board board;
+                    board.InitializeFromFEN(position.fen);
+                    const auto start = std::chrono::steady_clock::now();
+                    const std::uint64_t nodes = perft(board, board.turn, depth);
+                    const auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                               std::chrono::steady_clock::now() - start)
+                                               .count();
+                    const double elapsedSeconds =
+                        std::max(0.001, static_cast<double>(elapsedMs) / 1000.0);
+                    rows.push_back({std::format("{}:d{}", position.id, depth), position.name, depth,
+                                    nodes, elapsedMs, static_cast<double>(nodes) / elapsedSeconds});
+                }
             }
         }
-    }
 
-    if (format == BenchmarkSuite::OutputFormat::JSON) {
-        printJsonReport(rows, maxDepth);
-    } else {
-        printTextReport(rows, maxDepth);
-    }
+        if (format == BenchmarkSuite::OutputFormat::JSON) {
+            printJsonReport(rows, maxDepth);
+        } else {
+            printTextReport(rows, maxDepth);
+        }
 
-    return 0;
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "Fatal error: " << e.what() << '\n';
+        return 1;
+    }
 }

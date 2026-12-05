@@ -174,21 +174,17 @@ void UCIEngine::processCommand(std::string_view command) {
         return;
     }
 
-    static constexpr std::array<CommandHandler, 12> kCommands = {
-        &UCIEngine::handleUCI,      &UCIEngine::handleIsReady,   &UCIEngine::handleSetOption,
-        &UCIEngine::handleNewGame,  &UCIEngine::handlePosition,  &UCIEngine::handleGo,
-        &UCIEngine::handleStop,     &UCIEngine::handlePonderHit, &UCIEngine::handleQuit,
-        &UCIEngine::handleRegister, &UCIEngine::handleInfo,      &UCIEngine::handleBookStats,
+    static constexpr std::array<CommandHandler, 13> kCommands = {
+        &UCIEngine::handleUCI,       &UCIEngine::handleIsReady,   &UCIEngine::handleSetOption,
+        &UCIEngine::handleNewGame,   &UCIEngine::handlePosition,  &UCIEngine::handleGo,
+        &UCIEngine::handleStop,      &UCIEngine::handlePonderHit, &UCIEngine::handleQuit,
+        &UCIEngine::handleDebug,     &UCIEngine::handleRegister,  &UCIEngine::handleInfo,
+        &UCIEngine::handleBookStats,
     };
     static constexpr std::array<std::string_view, kCommands.size()> kCommandNames = {
-        "uci",  "isready",   "setoption", "ucinewgame", "position", "go",
-        "stop", "ponderhit", "quit",      "register",   "info",     "bookstats",
+        "uci",       "isready", "setoption", "ucinewgame", "position", "go",        "stop",
+        "ponderhit", "quit",    "debug",     "register",   "info",     "bookstats",
     };
-
-    if (cmd == "debug") {
-        handleDebug(args);
-        return;
-    }
 
     for (std::size_t i = 0; i < kCommands.size(); ++i) {
         if (cmd == kCommandNames[i]) {
@@ -200,7 +196,7 @@ void UCIEngine::processCommand(std::string_view command) {
     uci::output::println("info string Unknown command: {}", cmd);
 }
 
-void UCIEngine::handleUCI(std::string_view /*args*/) {
+void UCIEngine::handleUCI(std::string_view) {
     uci::output::println("id name ModernChess 1.0");
     uci::output::println("id author Chess Engine Team");
     uci::output::println("option name Hash type spin default 32 min 1 max 1024");
@@ -226,7 +222,7 @@ void UCIEngine::handleUCI(std::string_view /*args*/) {
     uci::output::println("uciok");
 }
 
-void UCIEngine::handleIsReady(std::string_view /*args*/) {
+void UCIEngine::handleIsReady(std::string_view) {
     uci::output::println("readyok");
 }
 
@@ -292,7 +288,7 @@ void UCIEngine::handleSetOption(std::string_view command) {
     }
 }
 
-void UCIEngine::handleNewGame(std::string_view /*args*/) {
+void UCIEngine::handleNewGame(std::string_view) {
 
     board = Board();
     board.InitializeFromFEN(kStartingFen);
@@ -477,7 +473,7 @@ void UCIEngine::handleGo(std::string_view command) {
     }
 }
 
-void UCIEngine::handleStop(std::string_view /*args*/) {
+void UCIEngine::handleStop(std::string_view) {
     if (!isSearching.load()) {
         joinSearchThread();
         stopRequested.store(false);
@@ -492,30 +488,36 @@ void UCIEngine::handleStop(std::string_view /*args*/) {
     stopRequested.store(false);
 }
 
-void UCIEngine::handlePonderHit(std::string_view /*args*/) {
+void UCIEngine::handlePonderHit(std::string_view) {
     isPondering.store(false);
 }
 
-void UCIEngine::handleQuit(std::string_view /*args*/) {
+void UCIEngine::handleQuit(std::string_view) {
     isSearching.store(false);
     isPondering.store(false);
     joinSearchThread();
     std::exit(0);
 }
 
-void UCIEngine::handleDebug(std::string_view /*command*/) const {
+void UCIEngine::handleDebug(std::string_view command) {
+    const std::string_view mode = splitFirstToken(command).first;
+    if (mode == "on") {
+        setDebug(true);
+    } else if (mode == "off") {
+        setDebug(false);
+    }
     uci::output::println("info string Debug mode: {}", options.debug ? "enabled" : "disabled");
 }
 
-void UCIEngine::handleRegister(std::string_view /*command*/) {
+void UCIEngine::handleRegister(std::string_view) {
     uci::output::println("info string Registration not required");
 }
 
-void UCIEngine::handleInfo(std::string_view /*command*/) {
+void UCIEngine::handleInfo(std::string_view) {
     uci::output::println("info string Info command received");
 }
 
-void UCIEngine::handleBookStats(std::string_view /*args*/) {
+void UCIEngine::handleBookStats(std::string_view) {
     if (!openingBook) {
         uci::output::println("info string Opening book not available");
         return;

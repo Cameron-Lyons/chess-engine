@@ -133,7 +133,6 @@ public:
     }
 
     TTEntry* probe(uint64_t key, bool& found) const {
-        // NOLINTNEXTLINE(cppcoreguidelines-init-variables)
         TTCluster* cluster = &table[mulhi64(key, clusterCount)];
         auto key32 = static_cast<uint32_t>(key >> kKeyHighShift);
 

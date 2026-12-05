@@ -49,7 +49,7 @@ inline constexpr std::array<int, 64> KING_TABLE = {
     -20, -30, -30, -40, -40, -30, -30, -20, -10, -20, -20, -20, -20, -20, -20, -10,
     20,  20,  0,   0,   0,   0,   20,  20,  20,  30,  10,  0,   0,   10,  30,  20};
 
-int getPieceSquareValue(ChessPieceType pieceType, int position, ChessPieceColor color);
+int getWhiteOrientedPieceSquareValue(ChessPieceType pieceType, int position, ChessPieceColor color);
 int evaluatePawnStructure(const Board& board);
 int evaluateMobility(const Board& board);
 int evaluateCenterControl(const Board& board);

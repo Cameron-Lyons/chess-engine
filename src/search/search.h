@@ -112,7 +112,7 @@ public:
 
     void insert(uint64_t hash, const TTEntry& entry) {
         bool found = false;
-        TTv2::TTEntry* tte = tt.probe(hash, found); // NOLINT(cppcoreguidelines-init-variables)
+        TTv2::TTEntry* tte = tt.probe(hash, found);
         TTv2::PackedMove pm = TTv2::packMove(
             entry.bestMove.first >= SearchConstants::kZero ? entry.bestMove.first
                                                            : SearchConstants::kZero,
@@ -131,7 +131,6 @@ public:
 
     std::optional<TTEntry> find(uint64_t hash) const {
         bool found = false;
-        // NOLINTNEXTLINE(cppcoreguidelines-init-variables)
         TTv2::TTEntry* tte = const_cast<TTv2::TranspositionTable&>(tt).probe(hash, found);
         if (!found) {
             return std::nullopt;

@@ -55,8 +55,7 @@ public:
     std::vector<Layer> layers;
     std::mt19937 rng;
 
-    Impl(const NetworkConfig& config)
-        : config(config), rng(42) { // NOLINT(bugprone-random-generator-seed)
+    Impl(const NetworkConfig& config) : config(config), rng(config.randomSeed) {
         initializeNetwork();
     }
 

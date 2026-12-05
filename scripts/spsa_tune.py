@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPSA tuning framework for chess engine parameters using cutechess-cli."""
+"""Tune chess engine UCI parameters with SPSA and cutechess-cli."""
 
 import argparse
 import json
@@ -12,7 +12,7 @@ from pathlib import Path
 
 @dataclass
 class SPSAParam:
-    """A parameter being tuned via SPSA."""
+    """Single UCI parameter tuned with SPSA."""
 
     name: str
     value: float
@@ -28,7 +28,7 @@ class SPSAParam:
 
 
 def parse_uci_options(engine_path: str) -> list[SPSAParam]:
-    """Extract tunable parameters from engine's UCI output."""
+    """Extract tunable spin options from an engine's UCI output."""
     params: list[SPSAParam] = []
     proc = subprocess.run(
         [engine_path],
@@ -138,7 +138,7 @@ def spsa_iteration(
     concurrency: int,
     cutechess_path: str,
 ) -> None:
-    """Perform one SPSA iteration."""
+    """Run one SPSA iteration and update parameter values in place."""
     ak = a / (iteration + 1) ** alpha
     ck = c / (iteration + 1) ** gamma
 

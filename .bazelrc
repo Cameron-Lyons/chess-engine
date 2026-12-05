@@ -9,7 +9,6 @@ build:debug --copt=-g --copt=-DDEBUG
 build:avx2 --copt=-mavx2
 build:ci --copt=-march=x86-64-v3 --copt=-mavx2
 
-# AddressSanitizer + UndefinedBehaviorSanitizer (Linux/clang or gcc).
 build:sanitize --strip=never
 build:sanitize --copt=-fsanitize=address,undefined
 build:sanitize --cxxopt=-fsanitize=address,undefined

@@ -26,12 +26,10 @@ constexpr int kNoMoveScore = 0;
 PositionAnalysis PositionAnalyzer::analyzePosition(const Board& board) {
     PositionAnalysis analysis;
 
-    // Count material and pieces
     analysis.whiteMaterial = countMaterial(board, ChessPieceColor::WHITE);
     analysis.blackMaterial = countMaterial(board, ChessPieceColor::BLACK);
     analysis.materialBalance = analysis.whiteMaterial - analysis.blackMaterial;
 
-    // Count pieces by type
     analysis.whitePieces = 0;
     analysis.blackPieces = 0;
     analysis.whitePawns = 0;
@@ -94,23 +92,19 @@ PositionAnalysis PositionAnalyzer::analyzePosition(const Board& board) {
         }
     }
 
-    // Evaluate positional factors
     analysis.centerControl = evaluateCenterControl(board);
     analysis.mobility = evaluateMobility(board);
     analysis.kingSafety = evaluateKingSafety(board);
     analysis.pawnStructure = evaluatePawnStructure(board);
     analysis.pieceActivity = evaluatePieceActivity(board);
 
-    // Evaluate tactical factors
     analysis.hangingPieces = findHangingPieces(board);
     analysis.pins = findPins(board);
     analysis.forks = findForks(board);
     analysis.discoveredAttacks = findDiscoveredAttacks(board);
 
-    // Determine game phase
     analysis.gamePhase = determineGamePhase(board);
 
-    // Get evaluation breakdown
     analysis.staticEvaluation = evaluatePosition(board);
     analysis.materialScore = analysis.materialBalance;
     analysis.positionalScore = analysis.centerControl + analysis.mobility + analysis.pawnStructure;
@@ -118,12 +112,10 @@ PositionAnalysis PositionAnalyzer::analyzePosition(const Board& board) {
         (-analysis.hangingPieces * kHangingPiecePenalty) - (analysis.pins * kPinPenalty);
     analysis.endgameScore = evaluateEndgame(board);
 
-    // Identify threats, opportunities, and weaknesses
     analysis.threats = identifyThreats(board);
     analysis.opportunities = identifyOpportunities(board);
     analysis.weaknesses = identifyWeaknesses(board);
 
-    // Move quality (simplified - would need search for actual best moves)
     analysis.bestMoveScore = kNoMoveScore;
     analysis.secondBestMoveScore = kNoMoveScore;
     analysis.moveQualityGap = kNoMoveScore;

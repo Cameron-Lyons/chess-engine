@@ -101,7 +101,6 @@ struct Board {
     Position position;
     StateInfo state;
 
-    // Transitional flattened members backed by Position/StateInfo.
     std::array<Square, 64>& squares;
     ChessPieceColor& turn;
     chess::EnPassantSquare& enPassantSquare;

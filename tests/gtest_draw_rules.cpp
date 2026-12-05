@@ -3,7 +3,11 @@
 #include "core/ChessEngine.h"
 #include "core/GameRules.h"
 #include "gtest/gtest.h"
+#include "protocol/uci.h"
 #include "search/search.h"
+
+#include <array>
+#include <string_view>
 
 class DrawRulesTest : public ::testing::Test {
 protected:
@@ -48,19 +52,17 @@ TEST_F(DrawRulesTest, FiftyMoveRuleTriggersFromFen) {
 TEST_F(DrawRulesTest, ThreefoldRepetitionIsTrackedByEngine) {
     Engine engine;
 
-    const Move repetitionLine[] = {
-        {6, 21},  // g1f3
-        {62, 45}, // g8f6
-        {21, 6},  // f3g1
-        {45, 62}, // f6g8
-        {6, 21},  // g1f3
-        {62, 45}, // g8f6
-        {21, 6},  // f3g1
-        {45, 62}, // f6g8
+    constexpr std::array<std::string_view, 8> repetitionLine = {
+        "g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8",
     };
 
-    for (const Move& move : repetitionLine) {
-        ASSERT_TRUE(engine.applyMove(move).has_value());
+    for (std::string_view uciMove : repetitionLine) {
+        const auto move = UCINotation::uciToMove(uciMove);
+        if (!move.has_value()) {
+            FAIL() << "Failed to parse UCI move: " << uciMove;
+            return;
+        }
+        ASSERT_TRUE(engine.applyMove(*move).has_value());
     }
 
     EXPECT_TRUE(engine.isDrawByThreefoldRepetition());
