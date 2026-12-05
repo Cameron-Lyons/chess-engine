@@ -58,7 +58,10 @@ TEST_F(DrawRulesTest, ThreefoldRepetitionIsTrackedByEngine) {
 
     for (std::string_view uciMove : repetitionLine) {
         const auto move = UCINotation::uciToMove(uciMove);
-        ASSERT_TRUE(move.has_value());
+        if (!move.has_value()) {
+            FAIL() << "Failed to parse UCI move: " << uciMove;
+            return;
+        }
         ASSERT_TRUE(engine.applyMove(*move).has_value());
     }
 
