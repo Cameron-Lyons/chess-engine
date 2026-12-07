@@ -4,3 +4,15 @@ build-debug/
 bazel-*
 compiler/target/
 compile_commands.json
+
+# Prebuilt ELF/Mach-O binaries — use Bazel outputs instead.
+# Enforced by scripts/check_no_tracked_binaries.sh
+/bin/
+/debug_fen
+/test_features_clean
+/test_improvements
+/test_opening_book
+/test_queen_blunder
+/test_see
+/test_see_captures
+/test_tt
