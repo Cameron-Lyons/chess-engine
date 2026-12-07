@@ -7,3 +7,8 @@ repos:
         language: system
         pass_filenames: false
         files: \.(cpp|h)$
+      - id: no-tracked-binaries
+        name: no-tracked-binaries
+        entry: scripts/check_no_tracked_binaries.sh
+        language: system
+        pass_filenames: false

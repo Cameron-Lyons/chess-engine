@@ -120,6 +120,14 @@ jobs:
           CXX: g++-14
         run: ./scripts/check_dead_code.sh
 
+  no-tracked-binaries:
+    name: No Tracked Binaries
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Reject tracked ELF/Mach-O binaries
+        run: ./scripts/check_no_tracked_binaries.sh
+
   sanitizer:
     name: Sanitizer (ASan+UBSan)
     runs-on: ubuntu-24.04

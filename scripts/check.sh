@@ -9,6 +9,7 @@ run_tidy=0
 run_test=1
 run_sanitize=0
 run_dead_code=0
+run_no_binaries=0
 
 usage() {
     cat <<'EOF'
@@ -17,12 +18,13 @@ Usage: scripts/check.sh [OPTIONS]
 Run local checks aligned with CI.
 
 Options:
-  --full          Run all CI checks (format, tidy, tests, dead-code)
+  --full          Run all CI checks (format, tidy, tests, dead-code, no-binaries)
   --format        Run clang-format only
   --tidy          Run clang-tidy only
   --test          Run bazel tests only
   --sanitize      Run bazel tests with ASan+UBSan (skips gtest_perft)
   --dead-code     Run dead-code checks only
+  --no-binaries   Fail if git tracks ELF/Mach-O binaries
   --skip-format   Skip clang-format
   --skip-test     Skip bazel tests
   -h, --help      Show this help
@@ -40,6 +42,7 @@ while [[ $# -gt 0 ]]; do
             run_test=1
             run_sanitize=0
             run_dead_code=1
+            run_no_binaries=1
             ;;
         --format)
             run_format=1
@@ -47,6 +50,7 @@ while [[ $# -gt 0 ]]; do
             run_test=0
             run_sanitize=0
             run_dead_code=0
+            run_no_binaries=0
             ;;
         --tidy)
             run_format=0
@@ -54,6 +58,7 @@ while [[ $# -gt 0 ]]; do
             run_test=0
             run_sanitize=0
             run_dead_code=0
+            run_no_binaries=0
             ;;
         --test)
             run_format=0
@@ -61,6 +66,7 @@ while [[ $# -gt 0 ]]; do
             run_test=1
             run_sanitize=0
             run_dead_code=0
+            run_no_binaries=0
             ;;
         --sanitize)
             run_format=0
@@ -68,6 +74,7 @@ while [[ $# -gt 0 ]]; do
             run_test=0
             run_sanitize=1
             run_dead_code=0
+            run_no_binaries=0
             ;;
         --dead-code)
             run_format=0
@@ -75,6 +82,15 @@ while [[ $# -gt 0 ]]; do
             run_test=0
             run_sanitize=0
             run_dead_code=1
+            run_no_binaries=0
+            ;;
+        --no-binaries)
+            run_format=0
+            run_tidy=0
+            run_test=0
+            run_sanitize=0
+            run_dead_code=0
+            run_no_binaries=1
             ;;
         --skip-format) run_format=0 ;;
         --skip-test) run_test=0 ;;
@@ -140,6 +156,11 @@ fi
 if [[ "$run_dead_code" -eq 1 ]]; then
     echo "==> dead-code"
     ./scripts/check_dead_code.sh
+fi
+
+if [[ "$run_no_binaries" -eq 1 ]]; then
+    echo "==> no tracked binaries"
+    ./scripts/check_no_tracked_binaries.sh
 fi
 
 echo "All requested checks passed."
