@@ -4,6 +4,7 @@
 
 #include "../core/MaterialValues.h"
 #include "../core/SquareSentinel.h"
+#include "../utils/SearchThread.h"
 #include "AdvancedSearch.h"
 #include "LMR.h"
 #include "ZobristKeys.h"
@@ -148,7 +149,7 @@ inline constexpr std::uint64_t kUnsetZobristKey = std::numeric_limits<std::uint6
 inline constexpr int kZobristCastlingStateCount = 16;
 inline constexpr int kNoEpSquare = kInvalidSquare;
 inline constexpr int kMoveUndoMaxSquares = 5;
-inline constexpr std::size_t kRootSplitThreadStackBytes = 8ULL * 1024ULL * 1024ULL;
+inline constexpr std::size_t kRootSplitThreadStackBytes = kSearchThreadStackBytes;
 inline constexpr int kRootSplitMinDepth = 4;
 inline constexpr int kRootSplitMinMoves = 3;
 inline constexpr int kRootSplitLowDepthThreshold = 6;
