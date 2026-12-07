@@ -12,6 +12,10 @@
 #include <pthread.h>
 #endif
 
+// Single source of truth for search worker stacks (was duplicated; omitting it
+// in UCI broke CI in 1a9ba15).
+inline constexpr std::size_t kSearchThreadStackBytes = 8ULL * 1024ULL * 1024ULL;
+
 class SearchThread {
 public:
     SearchThread() = default;
@@ -35,7 +39,7 @@ public:
     }
 
     template <typename Callable>
-    [[nodiscard]] int start(Callable&& callable, std::size_t stackBytes = 0,
+    [[nodiscard]] int start(Callable&& callable, std::size_t stackBytes = kSearchThreadStackBytes,
                             const std::stop_token& stopToken = {}) {
         join();
 
@@ -131,19 +135,4 @@ private:
     }
 
     std::variant<std::monostate, std::jthread, PthreadHandlePtr> handle_;
-};
-
-class SearchThreadAttr {
-public:
-    [[nodiscard]] int setStackSize(std::size_t stackBytes) {
-        stackBytes_ = stackBytes;
-        return 0;
-    }
-
-    [[nodiscard]] std::size_t stackSize() const {
-        return stackBytes_;
-    }
-
-private:
-    std::size_t stackBytes_ = 0;
 };

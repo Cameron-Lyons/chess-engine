@@ -49,6 +49,7 @@ cc_library(
         "gtest_quiescence",
         "gtest_search_invariants",
         "gtest_search_terminal",
+        "gtest_search_thread",
         "gtest_tablebase",
         "gtest_tactical_suite",
         "gtest_transposition_table",

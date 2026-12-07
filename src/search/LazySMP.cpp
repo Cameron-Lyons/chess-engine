@@ -46,7 +46,6 @@ constexpr int kDepthOffsetNegativeValue = -1;
 constexpr int kDepthOffsetPositiveValue = 1;
 constexpr int kNullMoveModulus = 8;
 constexpr int kAspirationDeltas[] = {0, 25, 50, 100, 150, 200, 300, 500};
-constexpr std::size_t kSearchThreadStackBytes = 8ULL * 1024ULL * 1024ULL;
 
 bool isValidMove(Move move) {
     return move.first >= kZero && move.first < kMoveSquareLimit && move.second >= kZero &&
