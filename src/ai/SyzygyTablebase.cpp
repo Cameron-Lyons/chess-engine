@@ -5,13 +5,8 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <cstring>
 #include <filesystem>
 #include <string>
-#include <vector>
-#ifdef __BMI2__
-#include <x86intrin.h>
-#endif
 
 namespace Syzygy {
 
@@ -20,16 +15,6 @@ constexpr int TB_PIECES_MAX = 7;
 static std::string tbPath;
 static int tbMaxPieces = 0;
 static bool tbInitialized = false;
-
-struct TBEntry {
-    std::string name;
-    void* data;
-    uint64_t size;
-    int pieceCount = 0;
-    bool hasPawns;
-};
-
-static std::vector<TBEntry> tbEntries;
 
 Position Position::fromBoard(const Board& board) {
     Position pos;
@@ -94,7 +79,6 @@ Position Position::fromBoard(const Board& board) {
 
 bool init(const std::string& path) {
     tbPath.clear();
-    tbEntries.clear();
     tbMaxPieces = 0;
     tbInitialized = false;
 
@@ -103,38 +87,29 @@ bool init(const std::string& path) {
     }
 
     tbPath = path;
+    bool foundEntries = false;
 
     for (const auto& entry : std::filesystem::directory_iterator(path)) {
         if (entry.is_regular_file()) {
-            std::string filename = entry.path().filename().string();
-            size_t len = filename.length();
-            if ((len >= 5 && filename.substr(len - 5) == ".rtbw") ||
-                (len >= 5 && filename.substr(len - 5) == ".rtbz")) {
-
-                TBEntry tb;
-                tb.name = filename.substr(0, filename.find('.'));
-                tb.data = nullptr;
-                tb.size = entry.file_size();
-                tb.pieceCount = 0;
-                tb.hasPawns = false;
-                for (char c : tb.name) {
-                    if (c == 'K' || c == 'Q' || c == 'R' || c == 'B' || c == 'N') {
-                        tb.pieceCount++;
-                    } else if (c == 'P') {
-                        tb.pieceCount++;
-                        tb.hasPawns = true;
+            const std::string filename = entry.path().filename().string();
+            if (filename.ends_with(".rtbw") || filename.ends_with(".rtbz")) {
+                const std::string name = filename.substr(0, filename.find('.'));
+                int pieceCount = 0;
+                for (char c : name) {
+                    if (c == 'K' || c == 'Q' || c == 'R' || c == 'B' || c == 'N' || c == 'P') {
+                        pieceCount++;
                     }
                 }
 
-                if (tb.pieceCount <= TB_PIECES_MAX) {
-                    tbEntries.push_back(tb);
-                    tbMaxPieces = std::max(tbMaxPieces, tb.pieceCount);
+                if (pieceCount <= TB_PIECES_MAX) {
+                    foundEntries = true;
+                    tbMaxPieces = std::max(tbMaxPieces, pieceCount);
                 }
             }
         }
     }
 
-    tbInitialized = !tbEntries.empty();
+    tbInitialized = foundEntries;
     return tbInitialized;
 }
 

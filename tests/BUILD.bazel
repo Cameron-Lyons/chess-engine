@@ -32,7 +32,6 @@ cc_library(
         "gtest_book_utils",
         "gtest_castling",
         "gtest_comprehensive",
-        "gtest_crash",
         "gtest_draw_rules",
         "gtest_en_passant",
         "gtest_engine_improvements",

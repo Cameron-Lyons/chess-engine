@@ -21,19 +21,6 @@ TEST(EngineImprovements, QuiescenceSearch) {
     ASSERT_GE(qScore, staticEval);
 }
 
-TEST(EngineImprovements, KingSafety) {
-    initKnightAttacks();
-    initKingAttacks();
-    InitZobrist();
-    Board safeKing;
-    safeKing.InitializeFromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-    int safeKingSafety = evaluateKingSafety(safeKing, ChessPieceColor::WHITE);
-    Board exposedKing;
-    exposedKing.InitializeFromFEN("rnbqkbnr/ppp1pppp/8/8/8/8/PPP1PPPP/RNBQKBNR w KQkq - 0 1");
-    int exposedKingSafety = evaluateKingSafety(exposedKing, ChessPieceColor::WHITE);
-    ASSERT_LT(exposedKingSafety, safeKingSafety);
-}
-
 TEST(EngineImprovements, SearchReturnsLegalMoveAfterFourPlyOpening) {
     initKnightAttacks();
     initKingAttacks();

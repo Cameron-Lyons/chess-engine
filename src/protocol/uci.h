@@ -75,12 +75,7 @@ private:
     std::atomic_bool isPondering{false};
     std::atomic_bool stopRequested{false};
     std::stop_source searchStopSource;
-    std::stop_token activeSearchStopToken;
-    std::chrono::steady_clock::time_point searchStartTime;
-    int searchTimeLimit = 0;
-    int searchDepthLimit = 0;
     SearchThread searchThread;
-    SearchTask activeSearchTask{};
     SearchContext searchContext;
 
     SearchResult performSearch(const Board& board, int depth, int timeLimit, int optimalTime = 0,

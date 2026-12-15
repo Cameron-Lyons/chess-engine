@@ -24,7 +24,6 @@ constexpr int kQueensideCastleFile = 2;
 constexpr int kPieceNotationPrefixLength = 1;
 constexpr int kDestinationLength = 2;
 constexpr int kPawnCaptureNotationLength = 4;
-constexpr int kPromotionCaptureNotationLength = 6;
 constexpr int kWhitePawnStartRank = 1;
 constexpr int kWhitePawnIntermediateRank = 2;
 constexpr int kWhiteDoublePushDestinationRank = 3;
@@ -66,6 +65,35 @@ int parseRank(const char rankChar) {
 
 bool isWithinBoard(const int col, const int row) {
     return col >= kLeftFile && col <= kRightFile && row >= kBottomRank && row <= kTopRank;
+}
+
+bool isRayClear(const Board& board, const int row, const int col, const int destRow,
+                const int destCol) {
+    if (row == destRow && col == destCol) {
+        return false;
+    }
+    int rowStep = 0;
+    if (destRow > row) {
+        rowStep = 1;
+    } else if (destRow < row) {
+        rowStep = -1;
+    }
+    int colStep = 0;
+    if (destCol > col) {
+        colStep = 1;
+    } else if (destCol < col) {
+        colStep = -1;
+    }
+    int r = row + rowStep;
+    int c = col + colStep;
+    while (r != destRow || c != destCol) {
+        if (board.squares[toBoardIndex(r, c)].piece.PieceType != ChessPieceType::NONE) {
+            return false;
+        }
+        r += rowStep;
+        c += colStep;
+    }
+    return true;
 }
 } // namespace
 
@@ -140,41 +168,23 @@ std::string getFEN(const Board& board) {
     return board.toFEN();
 }
 
-static bool parseAlgebraicMoveLegacy(std::string_view move, const Board& board, int& srcCol,
-                                     int& srcRow, int& destCol, int& destRow) {
+std::expected<ParsedAlgebraicMove, ParseAlgebraicMoveError> parseAlgebraicMove(
+    std::string_view move, const Board& board) {
+    const auto invalid = std::unexpected(ParseAlgebraicMoveError::InvalidNotation);
     std::string cleanMove(move);
     if (!cleanMove.empty() &&
         (cleanMove.back() == kCheckMarker || cleanMove.back() == kMateMarker)) {
         cleanMove.pop_back();
     }
 
+    const bool isWhite = (board.turn == ChessPieceColor::WHITE);
     if (cleanMove == kKingsideCastleNotation || cleanMove == kKingsideCastleNotationAlt) {
-        if (board.turn == ChessPieceColor::WHITE) {
-            srcCol = kKingStartFile;
-            srcRow = kBottomRank;
-            destCol = kKingsideCastleFile;
-            destRow = kBottomRank;
-        } else {
-            srcCol = kKingStartFile;
-            srcRow = kTopRank;
-            destCol = kKingsideCastleFile;
-            destRow = kTopRank;
-        }
-        return true;
+        const int castleRank = isWhite ? kBottomRank : kTopRank;
+        return ParsedAlgebraicMove{kKingStartFile, castleRank, kKingsideCastleFile, castleRank};
     }
     if (cleanMove == kQueensideCastleNotation || cleanMove == kQueensideCastleNotationAlt) {
-        if (board.turn == ChessPieceColor::WHITE) {
-            srcCol = kKingStartFile;
-            srcRow = kBottomRank;
-            destCol = kQueensideCastleFile;
-            destRow = kBottomRank;
-        } else {
-            srcCol = kKingStartFile;
-            srcRow = kTopRank;
-            destCol = kQueensideCastleFile;
-            destRow = kTopRank;
-        }
-        return true;
+        const int castleRank = isWhite ? kBottomRank : kTopRank;
+        return ParsedAlgebraicMove{kKingStartFile, castleRank, kQueensideCastleFile, castleRank};
     }
 
     ChessPieceType pieceType = ChessPieceType::PAWN;
@@ -215,231 +225,110 @@ static bool parseAlgebraicMoveLegacy(std::string_view move, const Board& board, 
     }
 
     if (cleanMove.length() == kDestinationLength && pieceType == ChessPieceType::PAWN) {
-        destCol = parseFile(cleanMove[kBottomRank]);
-        destRow = parseRank(cleanMove[kPieceNotationPrefixLength]);
+        const int destCol = parseFile(cleanMove[kBottomRank]);
+        const int destRow = parseRank(cleanMove[kPieceNotationPrefixLength]);
 
         if (!isWithinBoard(destCol, destRow)) {
-            return false;
+            return invalid;
         }
 
-        if (board.turn == ChessPieceColor::WHITE) {
-            if (destRow > kBottomRank) {
-                int checkRow = destRow - 1;
-                int pos = toBoardIndex(checkRow, destCol);
-                const Piece& piece = board.squares[pos].piece;
-                if (piece.PieceType == ChessPieceType::PAWN &&
-                    piece.PieceColor == ChessPieceColor::WHITE) {
-                    int destPos = toBoardIndex(destRow, destCol);
-                    if (board.squares[destPos].piece.PieceType == ChessPieceType::NONE) {
-                        srcCol = destCol;
-                        srcRow = checkRow;
-                        return true;
-                    }
-                }
-            }
+        const int destPos = toBoardIndex(destRow, destCol);
+        if (board.squares[destPos].piece.PieceType != ChessPieceType::NONE) {
+            return invalid;
+        }
 
-            if (destRow == kWhiteDoublePushDestinationRank) {
-                int checkRow = kWhitePawnStartRank;
-                int pos = toBoardIndex(checkRow, destCol);
-                const Piece& piece = board.squares[pos].piece;
-                if (piece.PieceType == ChessPieceType::PAWN &&
-                    piece.PieceColor == ChessPieceColor::WHITE) {
-                    int destPos = toBoardIndex(destRow, destCol);
-                    int intermediatPos = toBoardIndex(kWhitePawnIntermediateRank, destCol);
-                    if (board.squares[destPos].piece.PieceType == ChessPieceType::NONE &&
-                        board.squares[intermediatPos].piece.PieceType == ChessPieceType::NONE) {
-                        srcCol = destCol;
-                        srcRow = checkRow;
-                        return true;
-                    }
-                }
-            }
-        } else {
-            if (destRow < kTopRank) {
-                int checkRow = destRow + 1;
-                int pos = toBoardIndex(checkRow, destCol);
-                const Piece& piece = board.squares[pos].piece;
-                if (piece.PieceType == ChessPieceType::PAWN &&
-                    piece.PieceColor == ChessPieceColor::BLACK) {
-                    int destPos = toBoardIndex(destRow, destCol);
-                    if (board.squares[destPos].piece.PieceType == ChessPieceType::NONE) {
-                        srcCol = destCol;
-                        srcRow = checkRow;
-                        return true;
-                    }
-                }
-            }
-
-            if (destRow == kBlackPawnDoublePushDestinationRank) {
-                int checkRow = kBlackPawnStartRank;
-                int pos = toBoardIndex(checkRow, destCol);
-                const Piece& piece = board.squares[pos].piece;
-                if (piece.PieceType == ChessPieceType::PAWN &&
-                    piece.PieceColor == ChessPieceColor::BLACK) {
-                    int destPos = toBoardIndex(destRow, destCol);
-                    int intermediatPos = toBoardIndex(kBlackPawnIntermediateRank, destCol);
-                    if (board.squares[destPos].piece.PieceType == ChessPieceType::NONE &&
-                        board.squares[intermediatPos].piece.PieceType == ChessPieceType::NONE) {
-                        srcCol = destCol;
-                        srcRow = checkRow;
-                        return true;
-                    }
-                }
+        const int singleStepRow = isWhite ? (destRow - 1) : (destRow + 1);
+        if (singleStepRow >= kBottomRank && singleStepRow <= kTopRank) {
+            const Piece& piece = board.squares[toBoardIndex(singleStepRow, destCol)].piece;
+            if (piece.PieceType == ChessPieceType::PAWN && piece.PieceColor == board.turn) {
+                return ParsedAlgebraicMove{destCol, singleStepRow, destCol, destRow};
             }
         }
-        return false;
+
+        const int doublePushDestRow =
+            isWhite ? kWhiteDoublePushDestinationRank : kBlackPawnDoublePushDestinationRank;
+        if (destRow == doublePushDestRow) {
+            const int startRow = isWhite ? kWhitePawnStartRank : kBlackPawnStartRank;
+            const int intermediateRow =
+                isWhite ? kWhitePawnIntermediateRank : kBlackPawnIntermediateRank;
+            const Piece& piece = board.squares[toBoardIndex(startRow, destCol)].piece;
+            const int intermediatePos = toBoardIndex(intermediateRow, destCol);
+            if (piece.PieceType == ChessPieceType::PAWN && piece.PieceColor == board.turn &&
+                board.squares[intermediatePos].piece.PieceType == ChessPieceType::NONE) {
+                return ParsedAlgebraicMove{destCol, startRow, destCol, destRow};
+            }
+        }
+        return invalid;
     }
 
     if (pieceType == ChessPieceType::PAWN && cleanMove.length() >= kPawnCaptureNotationLength &&
         cleanMove[kPieceNotationPrefixLength] == kCaptureMarker) {
-        destCol = parseFile(cleanMove[kKnightLongStep]);
-        destRow = parseRank(cleanMove[kWhiteDoublePushDestinationRank]);
-        srcCol = parseFile(cleanMove[kBottomRank]);
+        const int destCol = parseFile(cleanMove[kKnightLongStep]);
+        const int destRow = parseRank(cleanMove[kWhiteDoublePushDestinationRank]);
+        const int srcCol = parseFile(cleanMove[kBottomRank]);
         if (!isWithinBoard(destCol, destRow) || srcCol < kLeftFile || srcCol > kRightFile) {
-            return false;
+            return invalid;
         }
 
+        const int leftOffset = isWhite ? kWhiteCaptureLeftOffset : kBlackCaptureLeftOffset;
+        const int rightOffset = isWhite ? kWhiteCaptureRightOffset : kBlackCaptureRightOffset;
+        const ChessPieceColor enemyColor =
+            isWhite ? ChessPieceColor::BLACK : ChessPieceColor::WHITE;
+        const int to = toBoardIndex(destRow, destCol);
+
         for (int row = kBottomRank; row < BOARD_SIZE; row++) {
-            int pos = toBoardIndex(row, srcCol);
-            const Piece& piece = board.squares[pos].piece;
-            if (piece.PieceType == ChessPieceType::PAWN && piece.PieceColor == board.turn) {
-                int from = pos;
-                int to = toBoardIndex(destRow, destCol);
-                if (board.turn == ChessPieceColor::WHITE) {
-                    if ((to == from + kWhiteCaptureLeftOffset && srcCol > kLeftFile) ||
-                        (to == from + kWhiteCaptureRightOffset && srcCol < kRightFile)) {
-                        if (board.squares[to].piece.PieceType != ChessPieceType::NONE &&
-                            board.squares[to].piece.PieceColor == ChessPieceColor::BLACK) {
-                            srcRow = row;
-                            return true;
-                        }
-                    }
-                } else {
-                    if ((to == from + kBlackCaptureLeftOffset && srcCol > kLeftFile) ||
-                        (to == from + kBlackCaptureRightOffset && srcCol < kRightFile)) {
-                        if (board.squares[to].piece.PieceType != ChessPieceType::NONE &&
-                            board.squares[to].piece.PieceColor == ChessPieceColor::WHITE) {
-                            srcRow = row;
-                            return true;
-                        }
-                    }
-                }
+            const int from = toBoardIndex(row, srcCol);
+            const Piece& piece = board.squares[from].piece;
+            const bool validCaptureOffset = (to == from + leftOffset && srcCol > kLeftFile) ||
+                                            (to == from + rightOffset && srcCol < kRightFile);
+            if (piece.PieceType == ChessPieceType::PAWN && piece.PieceColor == board.turn &&
+                validCaptureOffset && board.squares[to].piece.PieceType != ChessPieceType::NONE &&
+                board.squares[to].piece.PieceColor == enemyColor) {
+                return ParsedAlgebraicMove{srcCol, row, destCol, destRow};
             }
         }
-        return false;
+        return invalid;
     }
 
     if (pieceType == ChessPieceType::PAWN && cleanMove.length() >= kPawnCaptureNotationLength) {
         size_t equalPos = cleanMove.find(kPromotionMarker);
         if (equalPos != std::string::npos && equalPos >= kDestinationLength) {
-            destCol = parseFile(cleanMove[equalPos - kDestinationLength]);
-            destRow = parseRank(cleanMove[equalPos - kPieceNotationPrefixLength]);
+            const int destCol = parseFile(cleanMove[equalPos - kDestinationLength]);
+            const int destRow = parseRank(cleanMove[equalPos - kPieceNotationPrefixLength]);
 
             if (!isWithinBoard(destCol, destRow)) {
-                return false;
+                return invalid;
             }
 
-            bool isPromotionRank =
-                (destRow == kWhitePromotionRank && board.turn == ChessPieceColor::WHITE) ||
-                (destRow == kBlackPromotionRank && board.turn == ChessPieceColor::BLACK);
+            const bool isPromotionRank = (destRow == kWhitePromotionRank && isWhite) ||
+                                         (destRow == kBlackPromotionRank && !isWhite);
 
             if (!isPromotionRank) {
-                return false;
+                return invalid;
             }
 
-            if (board.turn == ChessPieceColor::WHITE) {
-                if (destRow > kBottomRank) {
-                    int checkRow = destRow - 1;
-                    int pos = toBoardIndex(checkRow, destCol);
-                    const Piece& piece = board.squares[pos].piece;
-                    if (piece.PieceType == ChessPieceType::PAWN &&
-                        piece.PieceColor == ChessPieceColor::WHITE) {
-                        int destPos = toBoardIndex(destRow, destCol);
-                        if (board.squares[destPos].piece.PieceType == ChessPieceType::NONE) {
-                            srcCol = destCol;
-                            srcRow = checkRow;
-                            return true;
-                        }
-                    }
-                }
-            } else {
-                if (destRow < kTopRank) {
-                    int checkRow = destRow + 1;
-                    int pos = toBoardIndex(checkRow, destCol);
-                    const Piece& piece = board.squares[pos].piece;
-                    if (piece.PieceType == ChessPieceType::PAWN &&
-                        piece.PieceColor == ChessPieceColor::BLACK) {
-                        int destPos = toBoardIndex(destRow, destCol);
-                        if (board.squares[destPos].piece.PieceType == ChessPieceType::NONE) {
-                            srcCol = destCol;
-                            srcRow = checkRow;
-                            return true;
-                        }
-                    }
-                }
+            const int checkRow = isWhite ? (destRow - 1) : (destRow + 1);
+            const Piece& piece = board.squares[toBoardIndex(checkRow, destCol)].piece;
+            const int destPos = toBoardIndex(destRow, destCol);
+            if (piece.PieceType == ChessPieceType::PAWN && piece.PieceColor == board.turn &&
+                board.squares[destPos].piece.PieceType == ChessPieceType::NONE) {
+                return ParsedAlgebraicMove{destCol, checkRow, destCol, destRow};
             }
-            return false;
-        }
-
-        if (cleanMove.length() >= kPromotionCaptureNotationLength &&
-            cleanMove[kPieceNotationPrefixLength] == kCaptureMarker &&
-            equalPos != std::string::npos) {
-            destCol = parseFile(cleanMove[kKnightLongStep]);
-            destRow = parseRank(cleanMove[kWhiteDoublePushDestinationRank]);
-            srcCol = parseFile(cleanMove[kBottomRank]);
-
-            if (!isWithinBoard(destCol, destRow) || srcCol < kLeftFile || srcCol > kRightFile) {
-                return false;
-            }
-
-            bool isPromotionRank =
-                (destRow == kWhitePromotionRank && board.turn == ChessPieceColor::WHITE) ||
-                (destRow == kBlackPromotionRank && board.turn == ChessPieceColor::BLACK);
-
-            if (!isPromotionRank) {
-                return false;
-            }
-
-            for (int row = kBottomRank; row < BOARD_SIZE; row++) {
-                int pos = toBoardIndex(row, srcCol);
-                const Piece& piece = board.squares[pos].piece;
-                if (piece.PieceType == ChessPieceType::PAWN && piece.PieceColor == board.turn) {
-                    int from = pos;
-                    int to = toBoardIndex(destRow, destCol);
-                    if (board.turn == ChessPieceColor::WHITE) {
-                        if ((to == from + kWhiteCaptureLeftOffset && srcCol > kLeftFile) ||
-                            (to == from + kWhiteCaptureRightOffset && srcCol < kRightFile)) {
-                            if (board.squares[to].piece.PieceType != ChessPieceType::NONE &&
-                                board.squares[to].piece.PieceColor == ChessPieceColor::BLACK) {
-                                srcRow = row;
-                                return true;
-                            }
-                        }
-                    } else {
-                        if ((to == from + kBlackCaptureLeftOffset && srcCol > kLeftFile) ||
-                            (to == from + kBlackCaptureRightOffset && srcCol < kRightFile)) {
-                            if (board.squares[to].piece.PieceType != ChessPieceType::NONE &&
-                                board.squares[to].piece.PieceColor == ChessPieceColor::WHITE) {
-                                srcRow = row;
-                                return true;
-                            }
-                        }
-                    }
-                }
-            }
-            return false;
+            return invalid;
         }
     }
 
     if (pieceType != ChessPieceType::PAWN) {
         if (cleanMove.length() < startPos + kDestinationLength) {
-            return false;
+            return invalid;
         }
 
+        int destCol = 0;
+        int destRow = 0;
         if (isCapture) {
             size_t destStart = xPos + kPieceNotationPrefixLength;
             if (destStart + kPieceNotationPrefixLength >= cleanMove.length()) {
-                return false;
+                return invalid;
             }
             destCol = parseFile(cleanMove[destStart]);
             destRow = parseRank(cleanMove[destStart + kPieceNotationPrefixLength]);
@@ -449,7 +338,7 @@ static bool parseAlgebraicMoveLegacy(std::string_view move, const Board& board, 
         }
 
         if (!isWithinBoard(destCol, destRow)) {
-            return false;
+            return invalid;
         }
 
         int destPos = toBoardIndex(destRow, destCol);
@@ -457,11 +346,11 @@ static bool parseAlgebraicMoveLegacy(std::string_view move, const Board& board, 
 
         if (isCapture) {
             if (destPiece.PieceType == ChessPieceType::NONE || destPiece.PieceColor == board.turn) {
-                return false;
+                return invalid;
             }
         } else {
             if (destPiece.PieceType != ChessPieceType::NONE) {
-                return false;
+                return invalid;
             }
         }
 
@@ -488,94 +377,21 @@ static bool parseAlgebraicMoveLegacy(std::string_view move, const Board& board, 
                             int rowDiff = abs(destRow - row);
                             int colDiff = abs(destCol - col);
                             if (rowDiff == colDiff && rowDiff > kBottomRank) {
-
-                                int rowStep = (destRow > row) ? kPieceNotationPrefixLength
-                                                              : -kPieceNotationPrefixLength;
-                                int colStep = (destCol > col) ? kPieceNotationPrefixLength
-                                                              : -kPieceNotationPrefixLength;
-                                canReach = true;
-                                for (int i = kPieceNotationPrefixLength; i < rowDiff; i++) {
-                                    int checkPos =
-                                        toBoardIndex(row + (i * rowStep), col + (i * colStep));
-                                    if (board.squares[checkPos].piece.PieceType !=
-                                        ChessPieceType::NONE) {
-                                        canReach = false;
-                                        break;
-                                    }
-                                }
+                                canReach = isRayClear(board, row, col, destRow, destCol);
                             }
                             break;
                         }
                         case ChessPieceType::ROOK: {
                             if (row == destRow || col == destCol) {
-
-                                canReach = true;
-                                if (row == destRow) {
-                                    int start = std::min(col, destCol) + kPieceNotationPrefixLength;
-                                    int end = std::max(col, destCol);
-                                    for (int c = start; c < end; c++) {
-                                        if (board.squares[toBoardIndex(row, c)].piece.PieceType !=
-                                            ChessPieceType::NONE) {
-                                            canReach = false;
-                                            break;
-                                        }
-                                    }
-                                } else {
-                                    int start = std::min(row, destRow) + kPieceNotationPrefixLength;
-                                    int end = std::max(row, destRow);
-                                    for (int r = start; r < end; r++) {
-                                        if (board.squares[toBoardIndex(r, col)].piece.PieceType !=
-                                            ChessPieceType::NONE) {
-                                            canReach = false;
-                                            break;
-                                        }
-                                    }
-                                }
+                                canReach = isRayClear(board, row, col, destRow, destCol);
                             }
                             break;
                         }
                         case ChessPieceType::QUEEN: {
                             int rowDiff = abs(destRow - row);
                             int colDiff = abs(destCol - col);
-
                             if (row == destRow || col == destCol || rowDiff == colDiff) {
-                                canReach = true;
-
-                                if (row == destRow) {
-                                    int start = std::min(col, destCol) + kPieceNotationPrefixLength;
-                                    int end = std::max(col, destCol);
-                                    for (int c = start; c < end; c++) {
-                                        if (board.squares[toBoardIndex(row, c)].piece.PieceType !=
-                                            ChessPieceType::NONE) {
-                                            canReach = false;
-                                            break;
-                                        }
-                                    }
-                                } else if (col == destCol) {
-                                    int start = std::min(row, destRow) + kPieceNotationPrefixLength;
-                                    int end = std::max(row, destRow);
-                                    for (int r = start; r < end; r++) {
-                                        if (board.squares[toBoardIndex(r, col)].piece.PieceType !=
-                                            ChessPieceType::NONE) {
-                                            canReach = false;
-                                            break;
-                                        }
-                                    }
-                                } else if (rowDiff == colDiff) {
-                                    int rowStep = (destRow > row) ? kPieceNotationPrefixLength
-                                                                  : -kPieceNotationPrefixLength;
-                                    int colStep = (destCol > col) ? kPieceNotationPrefixLength
-                                                                  : -kPieceNotationPrefixLength;
-                                    for (int i = kPieceNotationPrefixLength; i < rowDiff; i++) {
-                                        int checkPos =
-                                            toBoardIndex(row + (i * rowStep), col + (i * colStep));
-                                        if (board.squares[checkPos].piece.PieceType !=
-                                            ChessPieceType::NONE) {
-                                            canReach = false;
-                                            break;
-                                        }
-                                    }
-                                }
+                                canReach = isRayClear(board, row, col, destRow, destCol);
                             }
                             break;
                         }
@@ -598,23 +414,12 @@ static bool parseAlgebraicMoveLegacy(std::string_view move, const Board& board, 
         }
 
         if (!candidates.empty()) {
-            srcCol = candidates[kFirstCandidateIndex].first;
-            srcRow = candidates[kFirstCandidateIndex].second;
-            return true;
+            return ParsedAlgebraicMove{candidates[kFirstCandidateIndex].first,
+                                       candidates[kFirstCandidateIndex].second, destCol, destRow};
         }
     }
 
-    return false;
-}
-
-std::expected<ParsedAlgebraicMove, ParseAlgebraicMoveError> parseAlgebraicMove(
-    std::string_view move, const Board& board) {
-    ParsedAlgebraicMove parsed{};
-    if (!parseAlgebraicMoveLegacy(move, board, parsed.srcCol, parsed.srcRow, parsed.destCol,
-                                  parsed.destRow)) {
-        return std::unexpected(ParseAlgebraicMoveError::InvalidNotation);
-    }
-    return parsed;
+    return invalid;
 }
 
 ChessPieceType getPromotionPiece(std::string_view move) {

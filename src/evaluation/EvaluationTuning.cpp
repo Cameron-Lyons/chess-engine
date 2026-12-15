@@ -143,7 +143,6 @@ double TexelTuner::sigmoid(double eval) const {
 
 int TexelTuner::evaluateWithParams(const Board& board, const std::vector<int>& p) const {
     int score = 0;
-    int paramIdx = 0;
 
     for (int sq = 0; sq < 64; ++sq) {
         const Piece& piece = board.squares[sq].piece;
@@ -172,7 +171,6 @@ int TexelTuner::evaluateWithParams(const Board& board, const std::vector<int>& p
         }
     }
 
-    (void)paramIdx;
     return (board.turn == ChessPieceColor::WHITE) ? score : -score;
 }
 

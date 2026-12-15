@@ -47,8 +47,6 @@ public:
 private:
     class Impl;
     std::unique_ptr<Impl> m_pImpl;
-    auto pieceToVector(const Piece& piece, int square) -> std::vector<float>;
-    void updateWeights(const std::vector<float>& gradients);
 };
 
 class TrainingDataGenerator {
@@ -66,9 +64,6 @@ public:
     TrainingDataGenerator(TrainingDataGenerator&&) = delete;
     auto operator=(TrainingDataGenerator&&) -> TrainingDataGenerator& = delete;
     auto generateSelfPlayData(int numGames, int maxMoves = 200) -> std::vector<TrainingExample>;
-
-    auto generateFromPositions(const std::vector<std::string>& fens,
-                               const std::vector<float>& scores) -> std::vector<TrainingExample>;
 
     auto convertToNNFormat(const std::vector<TrainingExample>& examples)
         -> std::vector<std::pair<Board, float>>;
@@ -134,7 +129,13 @@ private:
     std::vector<float> m_trainingLosses;
     std::vector<float> m_validationLosses;
 
+    struct EvaluationStats {
+        float totalLoss = 0.0F;
+        int correctPredictions = 0;
+    };
+
     auto splitData(const std::vector<std::pair<Board, float>>& data, float splitRatio,
                    bool takeFirst) -> std::vector<std::pair<Board, float>>;
+    auto evaluateDataset(const std::vector<std::pair<Board, float>>& data) -> EvaluationStats;
     auto calculateLoss(const std::vector<std::pair<Board, float>>& data) -> float;
 };

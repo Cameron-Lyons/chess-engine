@@ -257,10 +257,6 @@ Move getComputerMove(Board& board, int timeLimitMs = kDefaultComputerMoveTimeMs)
     return {kInvalidSquare, kInvalidSquare};
 }
 
-std::string positionToNotation(int pos) {
-    return chess::format::squareName(pos);
-}
-
 char pieceToSanSymbol(ChessPieceType pieceType) {
     switch (pieceType) {
         case ChessPieceType::KNIGHT:
@@ -326,12 +322,12 @@ std::string legalMoveDisambiguation(const Board& board, int from, int to,
 std::string moveToSan(const Board& board, int from, int to,
                       ChessPieceType promotionPiece = ChessPieceType::QUEEN) {
     if (from < 0 || from >= NUM_SQUARES || to < 0 || to >= NUM_SQUARES) {
-        return positionToNotation(from) + positionToNotation(to);
+        return chess::format::squareName(from) + chess::format::squareName(to);
     }
 
     const Piece& movingPiece = board.squares[from].piece;
     if (movingPiece.PieceType == ChessPieceType::NONE) {
-        return positionToNotation(from) + positionToNotation(to);
+        return chess::format::squareName(from) + chess::format::squareName(to);
     }
 
     const int fromFile = from % BOARD_SIZE;
@@ -367,7 +363,7 @@ std::string moveToSan(const Board& board, int from, int to,
         if (isCaptureMove) {
             san += "x";
         }
-        san += positionToNotation(to);
+        san += chess::format::squareName(to);
 
         if (isPromotion) {
             san += "=";
@@ -407,12 +403,7 @@ int main(int argc, char* argv[]) {
             } else if (mode == "train") {
                 std::cout << "Neural Network Training Mode\n";
                 std::cout << "============================\n\n";
-                HybridEvaluator::EvaluationConfig config;
-                config.useNeuralNetwork = true;
-                config.nnWeight = 0.7F;
-                config.useTraditionalEval = true;
-                config.traditionalWeight = 0.3F;
-                initializeHybridEvaluator(config);
+                initializeHybridEvaluator();
                 NNTrainer::TrainingConfig trainConfig;
                 trainConfig.batchSize = kTrainingBatchSize;
                 trainConfig.epochs = kTrainingEpochs;
@@ -436,12 +427,7 @@ int main(int argc, char* argv[]) {
             } else if (mode == "test") {
                 std::cout << "Neural Network Test Mode\n";
                 std::cout << "========================\n\n";
-                HybridEvaluator::EvaluationConfig config;
-                config.useNeuralNetwork = true;
-                config.nnWeight = 0.7F;
-                config.useTraditionalEval = true;
-                config.traditionalWeight = 0.3F;
-                initializeHybridEvaluator(config);
+                initializeHybridEvaluator();
 
                 std::vector<std::string> testFens = {
                     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
@@ -595,13 +581,7 @@ int main(int argc, char* argv[]) {
                 if (computerMove.first != kInvalidSquare && computerMove.second != kInvalidSquare) {
                     int from = computerMove.first;
                     int to = computerMove.second;
-                    int destRow = to / BOARD_SIZE;
-                    ChessPieceType computerPromotionPiece = ChessPieceType::QUEEN;
-                    const Piece& movingPiece = gameBoard.squares[from].piece;
-                    if (movingPiece.PieceType == ChessPieceType::PAWN &&
-                        (destRow == 0 || destRow == 7)) {
-                        computerPromotionPiece = ChessPieceType::QUEEN;
-                    }
+                    constexpr ChessPieceType computerPromotionPiece = ChessPieceType::QUEEN;
                     std::string computerMoveSan =
                         moveToSan(gameBoard, from, to, computerPromotionPiece);
 
