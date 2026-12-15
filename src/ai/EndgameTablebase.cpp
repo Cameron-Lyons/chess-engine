@@ -3,9 +3,7 @@
 #include "ChessPiece.h"
 #include "SyzygyTablebase.h"
 
-#include <algorithm>
 #include <cctype>
-#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -15,7 +13,7 @@
 
 class EndgameTablebase::Impl {
 public:
-    Impl(const std::string& path) : tablebasePath(path) {
+    Impl(const std::string& path) {
         if (Syzygy::init(path)) {
             std::cout << "Syzygy tablebases initialized with " << Syzygy::maxPieces()
                       << "-piece support" << '\n';
@@ -26,7 +24,6 @@ public:
     auto operator=(const Impl&) -> Impl& = delete;
     Impl(Impl&&) = delete;
     auto operator=(Impl&&) -> Impl& = delete;
-    std::string tablebasePath;
     TablebaseType type{TablebaseType::SYZYGY};
     std::unordered_map<std::string, TablebaseResult> cache;
 };
@@ -170,22 +167,6 @@ auto EndgameTablebase::boardToTablebaseKey(const Board& board) -> std::string {
     return key;
 }
 
-auto EndgameTablebase::isValidEndgamePosition(const Board& board) -> bool {
-    int pieces = countPieces(board);
-    return pieces <= 7 && !board.whiteCanCastle && !board.blackCanCastle;
-}
-
-auto EndgameTablebase::countPieces(const Board& board) -> int {
-
-    int count = 0;
-    for (int square = 0; square < 64; ++square) {
-        if (board.squares[square].piece.PieceType != ChessPieceType::NONE) {
-            count++;
-        }
-    }
-    return count;
-}
-
 auto EndgameKnowledge::evaluateKPK(const Board& board) -> int {
     (void)board;
     return 0;
@@ -213,25 +194,5 @@ auto EndgameKnowledge::evaluateKBBK(const Board& board) -> int {
 
 auto EndgameKnowledge::evaluateEndgame(const Board& board) -> int {
     (void)board;
-    return 0;
-}
-
-auto EndgameKnowledge::getKingDistance(int king1, int king2) -> int {
-    int row1 = king1 / 8;
-    int col1 = king1 % 8;
-    int row2 = king2 / 8;
-    int col2 = king2 % 8;
-    return std::max(std::abs(row1 - row2), std::abs(col1 - col2));
-}
-
-auto EndgameKnowledge::isPawnPromoting(const Board& board, int pawnSquare) -> bool {
-    (void)board;
-    (void)pawnSquare;
-    return false;
-}
-
-auto EndgameKnowledge::getPawnAdvancement(const Board& board, int pawnSquare) -> int {
-    (void)board;
-    (void)pawnSquare;
     return 0;
 }

@@ -16,7 +16,6 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
-#include <chrono>
 #include <cstdlib>
 #include <exception>
 #include <format>
@@ -452,18 +451,14 @@ void UCIEngine::handleGo(std::string_view command) {
     isSearching.store(true);
     isPondering.store(isPonder);
     stopRequested.store(false);
-    searchStartTime = std::chrono::steady_clock::now();
-    searchTimeLimit = timeForMove;
-    searchDepthLimit = searchDepth;
 
     searchStopSource = std::stop_source{};
-    activeSearchStopToken = searchStopSource.get_token();
-    activeSearchTask = SearchTask{searchDepth, timeForMove, optimalTime, maxTime, board};
+    const std::stop_token stopToken = searchStopSource.get_token();
+    const SearchTask searchTask{searchDepth, timeForMove, optimalTime, maxTime, board};
 
-    const int createResult =
-        searchThread.start([this, task = activeSearchTask,
-                            token = activeSearchStopToken]() { searchThreadEntry(task, token); },
-                           kSearchThreadStackBytes, activeSearchStopToken);
+    const int createResult = searchThread.start(
+        [this, task = searchTask, token = stopToken]() { searchThreadEntry(task, token); },
+        kSearchThreadStackBytes, stopToken);
 
     if (createResult != 0) {
         isSearching.store(false);

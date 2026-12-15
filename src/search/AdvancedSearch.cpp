@@ -39,7 +39,6 @@ constexpr int kStaticNullMarginBase = MaterialValues::kQueenValue;
 constexpr int kStaticNullMarginPerDepth = 50;
 
 constexpr int kNullMoveMinDepth = 3;
-constexpr int kNullMoveMinMaterialCount = 3;
 constexpr int kNullMoveMinTotalMaterial = 300;
 constexpr int kNullMoveMaxMaterialCount = 4;
 
@@ -165,16 +164,8 @@ bool AdvancedSearch::nullMovePruning(const Board& board, int depth, int alpha, i
     }
 
     const MaterialSummary material = summarizeMaterial(board);
-    if (material.nonKingPieceCount < kNullMoveMinMaterialCount ||
-        material.totalMaterial < kNullMoveMinTotalMaterial) {
-        return false;
-    }
-
-    if (material.nonKingPieceCount <= kNullMoveMaxMaterialCount) {
-        return false;
-    }
-
-    return true;
+    return material.nonKingPieceCount > kNullMoveMaxMaterialCount &&
+           material.totalMaterial >= kNullMoveMinTotalMaterial;
 }
 
 bool AdvancedSearch::multiCutPruning(Board& board, int depth, int alpha, int beta, int r) {
@@ -238,11 +229,7 @@ bool AdvancedSearch::lateMovePruning(const Board& board, int depth, int moveNumb
         return false;
     }
 
-    if (moveNumber >= kLateMovePruningMoveThreshold && depth <= kShallowDepthLimit) {
-        return true;
-    }
-
-    return false;
+    return moveNumber >= kLateMovePruningMoveThreshold;
 }
 
 bool AdvancedSearch::recaptureExtension(const Board& board, const Move& move, int depth) {

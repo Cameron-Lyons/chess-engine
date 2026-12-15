@@ -138,7 +138,7 @@ public:
         return currentInput.empty() ? 0.0F : currentInput[0];
     }
 
-    void backwardPass(const std::vector<float>& input, float target, float predicted) {
+    void backwardPass(float target, float predicted) {
 
         float lossGradient = predicted - target;
         std::vector<float> nextGradient = {lossGradient};
@@ -165,8 +165,7 @@ public:
             }
 
             if (i > 0) {
-                std::vector<float> prevInput = (i == 0) ? input : layers[i - 1].activations;
-                nextGradient.resize(prevInput.size(), 0.0F);
+                nextGradient.assign(layers[i - 1].activations.size(), 0.0F);
 
                 for (size_t j = 0; j < layer.weights.size(); ++j) {
                     for (size_t k = 0; k < layer.weights[j].size(); ++k) {
@@ -346,7 +345,7 @@ void NeuralNetworkEvaluator::train(const std::vector<std::pair<Board, float>>& t
             std::vector<float> input = encodePosition(board);
             float predicted = m_pImpl->forwardPass(input);
             float normalizedTarget = std::tanh(target / 1000.0F);
-            m_pImpl->backwardPass(input, normalizedTarget, predicted);
+            m_pImpl->backwardPass(normalizedTarget, predicted);
             m_pImpl->updateWeights(input, m_pImpl->config.learningRate);
             batchLoss += (predicted - normalizedTarget) * (predicted - normalizedTarget);
         }
@@ -389,23 +388,6 @@ auto NeuralNetworkEvaluator::hybridEvaluate(const Board& board, float nnWeight) 
     }
 
     return (nnWeight * nnEval) + ((1.0F - nnWeight) * traditionalEval);
-}
-
-auto NeuralNetworkEvaluator::pieceToVector(const Piece& piece, int square) -> std::vector<float> {
-    (void)square;
-    std::vector<float> vec(12, 0.0F);
-    if (piece.PieceType != ChessPieceType::NONE) {
-        int index = static_cast<int>(piece.PieceType) - 1;
-        if (piece.PieceColor == ChessPieceColor::BLACK) {
-            index += 6;
-        }
-        vec[index] = 1.0F;
-    }
-    return vec;
-}
-
-void NeuralNetworkEvaluator::updateWeights(const std::vector<float>& gradients) {
-    (void)gradients;
 }
 
 auto FeatureExtractor::extractFeatures(const Board& board) -> PositionFeatures {
@@ -627,7 +609,6 @@ auto TrainingDataGenerator::playGame(int maxMoves, std::mt19937& rng)
     Board board;
     board.InitializeFromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     int moveCount = 0;
-    std::vector<Board> gameHistory;
 
     while (moveCount < maxMoves) {
 
@@ -683,7 +664,6 @@ auto TrainingDataGenerator::playGame(int maxMoves, std::mt19937& rng)
         example.targetScore = getMaterialScore(board) + getPositionalScore(board);
         example.gameResult = 0.5F;
         examples.push_back(example);
-        gameHistory.push_back(board);
         moveCount++;
     }
 
@@ -876,6 +856,53 @@ void NNTrainer::trainOnSelfPlayData(int numGames) {
     std::cout << "Training completed. Best validation loss: " << bestValidationLoss << '\n';
 }
 
+auto NNTrainer::evaluateDataset(const std::vector<std::pair<Board, float>>& data)
+    -> NNTrainer::EvaluationStats {
+    EvaluationStats stats;
+    if (data.empty()) {
+        return stats;
+    }
+
+    const int workerCount = getWorkerCount(data.size());
+    const auto evaluateRange = [this, &data](std::size_t begin, std::size_t end) {
+        EvaluationStats chunk;
+        for (std::size_t idx = begin; idx < end; ++idx) {
+            const auto& [board, target] = data[idx];
+            float predicted = m_neuralNetwork.evaluatePosition(board);
+            float error = predicted - target;
+            chunk.totalLoss += error * error;
+            if ((predicted > 0 && target > 0) || (predicted < 0 && target < 0)) {
+                chunk.correctPredictions++;
+            }
+        }
+        return chunk;
+    };
+
+    if (workerCount == 1) {
+        return evaluateRange(0U, data.size());
+    }
+
+    std::vector<std::future<EvaluationStats>> futures;
+    futures.reserve(static_cast<std::size_t>(workerCount));
+    const std::size_t chunkSize = (data.size() + static_cast<std::size_t>(workerCount) - 1U) /
+                                  static_cast<std::size_t>(workerCount);
+    for (int worker = 0; worker < workerCount; ++worker) {
+        const std::size_t begin = static_cast<std::size_t>(worker) * chunkSize;
+        if (begin >= data.size()) {
+            break;
+        }
+        const std::size_t end = std::min(begin + chunkSize, data.size());
+        futures.emplace_back(std::async(std::launch::async, evaluateRange, begin, end));
+    }
+
+    for (auto& future : futures) {
+        EvaluationStats chunk = future.get();
+        stats.totalLoss += chunk.totalLoss;
+        stats.correctPredictions += chunk.correctPredictions;
+    }
+    return stats;
+}
+
 auto NNTrainer::evaluateModel(const std::vector<std::pair<Board, float>>& testData) -> float {
     if (testData.empty()) {
         std::cout << "Test loss: 0\n";
@@ -883,61 +910,10 @@ auto NNTrainer::evaluateModel(const std::vector<std::pair<Board, float>>& testDa
         return 0.0F;
     }
 
-    float totalLoss = 0.0F;
-    int correctPredictions = 0;
-    const int workerCount = getWorkerCount(testData.size());
-
-    if (workerCount == 1) {
-        for (const auto& [board, target] : testData) {
-            float predicted = m_neuralNetwork.evaluatePosition(board);
-            float error = predicted - target;
-            totalLoss += error * error;
-
-            if ((predicted > 0 && target > 0) || (predicted < 0 && target < 0)) {
-                correctPredictions++;
-            }
-        }
-    } else {
-        struct EvalChunk {
-            float loss = 0.0F;
-            int correct = 0;
-        };
-
-        std::vector<std::future<EvalChunk>> futures;
-        futures.reserve(static_cast<std::size_t>(workerCount));
-        const std::size_t chunkSize =
-            (testData.size() + static_cast<std::size_t>(workerCount) - 1U) /
-            static_cast<std::size_t>(workerCount);
-        for (int worker = 0; worker < workerCount; ++worker) {
-            const std::size_t begin = static_cast<std::size_t>(worker) * chunkSize;
-            if (begin >= testData.size()) {
-                break;
-            }
-            const std::size_t end = std::min(begin + chunkSize, testData.size());
-            futures.emplace_back(std::async(std::launch::async, [this, &testData, begin, end]() {
-                EvalChunk chunk;
-                for (std::size_t idx = begin; idx < end; ++idx) {
-                    const auto& [board, target] = testData[idx];
-                    float predicted = m_neuralNetwork.evaluatePosition(board);
-                    float error = predicted - target;
-                    chunk.loss += error * error;
-                    if ((predicted > 0 && target > 0) || (predicted < 0 && target < 0)) {
-                        chunk.correct++;
-                    }
-                }
-                return chunk;
-            }));
-        }
-
-        for (auto& future : futures) {
-            EvalChunk chunk = future.get();
-            totalLoss += chunk.loss;
-            correctPredictions += chunk.correct;
-        }
-    }
-
-    float avgLoss = totalLoss / static_cast<float>(testData.size());
-    float accuracy = static_cast<float>(correctPredictions) / static_cast<float>(testData.size());
+    const EvaluationStats stats = evaluateDataset(testData);
+    float avgLoss = stats.totalLoss / static_cast<float>(testData.size());
+    float accuracy =
+        static_cast<float>(stats.correctPredictions) / static_cast<float>(testData.size());
     std::cout << "Test loss: " << avgLoss << '\n';
     std::cout << "Prediction accuracy: " << (accuracy * 100.0F) << "%" << '\n';
     return avgLoss;
@@ -990,44 +966,7 @@ auto NNTrainer::calculateLoss(const std::vector<std::pair<Board, float>>& data) 
     if (data.empty()) {
         return 0.0F;
     }
-
-    float totalLoss = 0.0F;
-    const int workerCount = getWorkerCount(data.size());
-
-    if (workerCount == 1) {
-        for (const auto& [board, target] : data) {
-            float predicted = m_neuralNetwork.evaluatePosition(board);
-            float error = predicted - target;
-            totalLoss += error * error;
-        }
-    } else {
-        std::vector<std::future<float>> futures;
-        futures.reserve(static_cast<std::size_t>(workerCount));
-        const std::size_t chunkSize = (data.size() + static_cast<std::size_t>(workerCount) - 1U) /
-                                      static_cast<std::size_t>(workerCount);
-        for (int worker = 0; worker < workerCount; ++worker) {
-            const std::size_t begin = static_cast<std::size_t>(worker) * chunkSize;
-            if (begin >= data.size()) {
-                break;
-            }
-            const std::size_t end = std::min(begin + chunkSize, data.size());
-            futures.emplace_back(std::async(std::launch::async, [this, &data, begin, end]() {
-                float partialLoss = 0.0F;
-                for (std::size_t idx = begin; idx < end; ++idx) {
-                    const auto& [board, target] = data[idx];
-                    float predicted = m_neuralNetwork.evaluatePosition(board);
-                    float error = predicted - target;
-                    partialLoss += error * error;
-                }
-                return partialLoss;
-            }));
-        }
-        for (auto& future : futures) {
-            totalLoss += future.get();
-        }
-    }
-
-    return totalLoss / static_cast<float>(data.size());
+    return evaluateDataset(data).totalLoss / static_cast<float>(data.size());
 }
 
 bool NeuralNetworkEvaluator::ModelVersion::operator<(const ModelVersion& other) const {

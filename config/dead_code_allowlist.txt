@@ -8,6 +8,5 @@ hasAnyLegalMoves	src/main.cpp
 isPreferredRootMove	src/search/search.cpp
 legalMoveDisambiguation	src/main.cpp
 moveToSan	src/main.cpp
-parseAlgebraicMoveLegacy	src/utils/engine_globals.cpp
 searchRootMovesYBWC	src/search/search.cpp
 toTtScore	src/search/search.cpp

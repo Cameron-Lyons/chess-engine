@@ -22,17 +22,6 @@ constexpr int kPieceTypeCount = 6;
 constexpr int kMirrorSquareOffset = NUM_SQUARES - 1;
 } // namespace
 
-namespace PieceSquareTables {
-
-constexpr auto PAWN_MG = PAWN_TABLE;
-constexpr auto KNIGHT_MG = KNIGHT_TABLE;
-constexpr auto BISHOP_MG = BISHOP_TABLE;
-constexpr auto ROOK_MG = ROOK_TABLE;
-constexpr auto QUEEN_MG = QUEEN_TABLE;
-constexpr auto KING_MG = KING_TABLE;
-
-} // namespace PieceSquareTables
-
 int getWhiteOrientedPieceSquareValue(ChessPieceType pieceType, int position,
                                      ChessPieceColor color) {
 
@@ -41,8 +30,7 @@ int getWhiteOrientedPieceSquareValue(ChessPieceType pieceType, int position,
     }
 
     static constexpr std::array<const std::array<int, NUM_SQUARES>*, kPieceTypeCount> tables = {
-        &PieceSquareTables::PAWN_MG, &PieceSquareTables::KNIGHT_MG, &PieceSquareTables::BISHOP_MG,
-        &PieceSquareTables::ROOK_MG, &PieceSquareTables::QUEEN_MG,  &PieceSquareTables::KING_MG};
+        &PAWN_TABLE, &KNIGHT_TABLE, &BISHOP_TABLE, &ROOK_TABLE, &QUEEN_TABLE, &KING_TABLE};
     int idx = static_cast<int>(pieceType);
     int value = (idx >= 0 && idx < kPieceTypeCount) ? (*tables[idx])[position] : 0;
     if (color == ChessPieceColor::BLACK) {
@@ -269,45 +257,30 @@ int evaluatePassedPawns(const Board& board, ChessPieceColor color) {
                 continue;
             }
 
-            bool isPassed = true;
+            const bool isWhite = (color == ChessPieceColor::WHITE);
+            const ChessPieceColor enemyColor =
+                isWhite ? ChessPieceColor::BLACK : ChessPieceColor::WHITE;
+            const int rowStep = isWhite ? 1 : -1;
 
-            if (color == ChessPieceColor::WHITE) {
-                for (int checkCol = std::max(0, col - 1); checkCol <= std::min(7, col + 1);
-                     checkCol++) {
-                    for (int checkRow = row + 1; checkRow < BOARD_SIZE; checkRow++) {
-                        int checkPos = (checkRow * BOARD_SIZE) + checkCol;
-                        if (board.squares[checkPos].piece.PieceType == ChessPieceType::PAWN &&
-                            board.squares[checkPos].piece.PieceColor == ChessPieceColor::BLACK) {
-                            isPassed = false;
-                            break;
-                        }
-                    }
-                    if (!isPassed) {
+            bool isPassed = true;
+            for (int checkCol = std::max(0, col - 1); checkCol <= std::min(BOARD_SIZE - 1, col + 1);
+                 checkCol++) {
+                for (int checkRow = row + rowStep; checkRow >= 0 && checkRow < BOARD_SIZE;
+                     checkRow += rowStep) {
+                    int checkPos = (checkRow * BOARD_SIZE) + checkCol;
+                    if (board.squares[checkPos].piece.PieceType == ChessPieceType::PAWN &&
+                        board.squares[checkPos].piece.PieceColor == enemyColor) {
+                        isPassed = false;
                         break;
                     }
                 }
-                if (isPassed) {
-                    score += ((row - 1) * PASSED_PAWN_RANK_SCALE) + PASSED_PAWN_BASE_BONUS;
+                if (!isPassed) {
+                    break;
                 }
-            } else {
-                for (int checkCol = std::max(0, col - 1);
-                     checkCol <= std::min(BOARD_SIZE - 1, col + 1); checkCol++) {
-                    for (int checkRow = row - 1; checkRow >= 0; checkRow--) {
-                        int checkPos = (checkRow * BOARD_SIZE) + checkCol;
-                        if (board.squares[checkPos].piece.PieceType == ChessPieceType::PAWN &&
-                            board.squares[checkPos].piece.PieceColor == ChessPieceColor::WHITE) {
-                            isPassed = false;
-                            break;
-                        }
-                    }
-                    if (!isPassed) {
-                        break;
-                    }
-                }
-                if (isPassed) {
-                    score += (((BOARD_SIZE - 2) - row) * PASSED_PAWN_RANK_SCALE) +
-                             PASSED_PAWN_BASE_BONUS;
-                }
+            }
+            if (isPassed) {
+                const int advancement = isWhite ? (row - 1) : ((BOARD_SIZE - 2) - row);
+                score += (advancement * PASSED_PAWN_RANK_SCALE) + PASSED_PAWN_BASE_BONUS;
             }
         }
     }
@@ -658,19 +631,12 @@ int evaluateHangingPieces(const Board& board, ChessPieceColor color) {
                     penalty += QUEEN_CROWDED_PENALTY;
                 }
             }
-        }
 
-        if (piece.PieceType == ChessPieceType::QUEEN || piece.PieceType == ChessPieceType::ROOK ||
-            piece.PieceType == ChessPieceType::BISHOP) {
-
-            int row = i / BOARD_SIZE;
-            int col = i % BOARD_SIZE;
-            bool isOnEdge = (row == 0 || row == 7 || col == 0 || col == 7);
-            bool isInCorner = ((row == 0 || row == 7) && (col == 0 || col == 7));
-
-            if (isInCorner && piece.PieceType == ChessPieceType::QUEEN) {
+            const bool isOnEdge = (row == 0 || row == 7 || col == 0 || col == 7);
+            const bool isInCorner = ((row == 0 || row == 7) && (col == 0 || col == 7));
+            if (isInCorner) {
                 penalty += QUEEN_CORNER_TRAP_PENALTY;
-            } else if (isOnEdge && piece.PieceType == ChessPieceType::QUEEN) {
+            } else if (isOnEdge) {
                 penalty += QUEEN_EDGE_TRAP_PENALTY;
             }
         }
@@ -784,42 +750,25 @@ int evaluateQueenTrapDanger(const Board& board) {
             }
         }
 
+        int penalty = 0;
         if (escapeSquares == 0) {
-            if (piece.PieceColor == ChessPieceColor::WHITE) {
-                score -= QUEEN_TRAP_NO_ESCAPE_PENALTY;
-            } else {
-                score += QUEEN_TRAP_NO_ESCAPE_PENALTY;
-            }
+            penalty += QUEEN_TRAP_NO_ESCAPE_PENALTY;
         } else if (escapeSquares <= QUEEN_TRAP_LOW_ESCAPE_THRESHOLD) {
-            if (piece.PieceColor == ChessPieceColor::WHITE) {
-                score -= QUEEN_TRAP_LOW_ESCAPE_PENALTY;
-            } else {
-                score += QUEEN_TRAP_LOW_ESCAPE_PENALTY;
-            }
+            penalty += QUEEN_TRAP_LOW_ESCAPE_PENALTY;
         } else if (escapeSquares <= QUEEN_TRAP_MEDIUM_ESCAPE_THRESHOLD) {
-            if (piece.PieceColor == ChessPieceColor::WHITE) {
-                score -= QUEEN_TRAP_MEDIUM_ESCAPE_PENALTY;
-            } else {
-                score += QUEEN_TRAP_MEDIUM_ESCAPE_PENALTY;
-            }
+            penalty += QUEEN_TRAP_MEDIUM_ESCAPE_PENALTY;
         }
 
         bool isOnEdge = (row == 0 || row == 7 || col == 0 || col == 7);
         bool isInCorner = ((row == 0 || row == 7) && (col == 0 || col == 7));
 
         if (isInCorner && escapeSquares <= QUEEN_TRAP_CORNER_ESCAPE_THRESHOLD) {
-            if (piece.PieceColor == ChessPieceColor::WHITE) {
-                score -= QUEEN_TRAP_CORNER_PENALTY;
-            } else {
-                score += QUEEN_TRAP_CORNER_PENALTY;
-            }
+            penalty += QUEEN_TRAP_CORNER_PENALTY;
         } else if (isOnEdge && escapeSquares <= QUEEN_TRAP_EDGE_ESCAPE_THRESHOLD) {
-            if (piece.PieceColor == ChessPieceColor::WHITE) {
-                score -= QUEEN_TRAP_EDGE_PENALTY;
-            } else {
-                score += QUEEN_TRAP_EDGE_PENALTY;
-            }
+            penalty += QUEEN_TRAP_EDGE_PENALTY;
         }
+
+        score += (piece.PieceColor == ChessPieceColor::WHITE) ? -penalty : penalty;
     }
 
     return score;
@@ -865,22 +814,19 @@ int evaluateTacticalSafety(const Board& board) {
                     score += dangerLevel;
                 }
 
-                if (attackers > 0) {
-                    int weakestAttacker = 10000;
-                    for (int j = 0; j < NUM_SQUARES; j++) {
-                        const Piece& attacker = board.squares[j].piece;
-                        if (attacker.PieceColor == enemyColor &&
-                            canPieceAttackSquare(board, j, i)) {
-                            weakestAttacker = std::min<int>(attacker.PieceValue, weakestAttacker);
-                        }
+                int weakestAttacker = 10000;
+                for (int j = 0; j < NUM_SQUARES; j++) {
+                    const Piece& attacker = board.squares[j].piece;
+                    if (attacker.PieceColor == enemyColor && canPieceAttackSquare(board, j, i)) {
+                        weakestAttacker = std::min<int>(attacker.PieceValue, weakestAttacker);
                     }
+                }
 
-                    if (weakestAttacker < piece.PieceValue) {
-                        if (piece.PieceColor == ChessPieceColor::WHITE) {
-                            score -= QUEEN_TACTICAL_PENALTY;
-                        } else {
-                            score += QUEEN_TACTICAL_PENALTY;
-                        }
+                if (weakestAttacker < piece.PieceValue) {
+                    if (piece.PieceColor == ChessPieceColor::WHITE) {
+                        score -= QUEEN_TACTICAL_PENALTY;
+                    } else {
+                        score += QUEEN_TACTICAL_PENALTY;
                     }
                 }
             }
